@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "wordcraft-ui-egui"
 version.workspace = true
 edition.workspace = true
@@ -12,9 +13,9 @@ workspace = true
 # The craft libraries through their one facade (`craft::ui`, `craft::i18n`, `craft::window`, `craft::update`, ...),
 # at the workspace's one craft-libs pin.
 craft = { workspace = true, features = [
-    "ui", "automation", "automation-agents", "codepage", "keymap", "platform", "quit", "settings",
-    "color", "color-ui", "control", "draw", "font-manager", "gpu", "menu", "pages", "print", "review", "table", "text",
-    "text-find", "web-api", "web-host", "window",
+    "ui", "automation", "codepage", "keymap", "platform", "quit", "settings",
+    "color", "color-ui", "draw", "gpu", "menu", "pages", "print", "review", "table", "text",
+    "text-find", "window",
 ] }
 craft-html = { workspace = true }
 # Open With… checks that an embedded Office file is the kind its name says (`open_with.rs`).
@@ -27,7 +28,6 @@ wordcraft-fonts = { workspace = true }
 wordcraft-layout = { workspace = true }
 wordcraft-render = { workspace = true }
 wordcraft-engine = { workspace = true }
-wordcraft-zotero = { workspace = true }
 egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
 egui_extras = { workspace = true }
 serde = { workspace = true }
@@ -55,7 +55,7 @@ zbus = "=5.19.0"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # The native file dialogs (rfd) and the self-updater (ureq, ring) do not build for wasm32.
-craft = { workspace = true, features = ["dialogs", "update"] }
+craft = { workspace = true, features = ["dialogs"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32).
