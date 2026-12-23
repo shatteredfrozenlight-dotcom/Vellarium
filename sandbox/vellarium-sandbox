@@ -1,0 +1,174 @@
+#!/bin/sh
+# Vellarium's sandboxed launcher. Runs the app inside bubblewrap:
+#
+#   * No network at all: the sandbox has its own empty network (not even the host's loopback).
+#   * Your home folder is replaced by an empty one. The app sees only:
+#       - its vault                ~/.local/share/vellarium      (read-write)
+#       - its settings             ~/.config/wordcraft           (read-write)
+#       - its own cache            ~/.cache/vellarium, shown as ~/.cache
+#       - your fonts and desktop theme settings                  (read-only)
+#       - the folders listed in    ~/.config/vellarium/folders   (you choose; see below)
+#     So no ~/.ssh, no browser profiles, no other documents.
+#   * The app can't change its own program file or this folder list: neither is writable inside.
+#   * System folders are read-only, /tmp is private and in memory, other processes are invisible,
+#     and the app can't gain privileges (no capabilities, no setuid).
+#   * No desktop message bus (D-Bus): the file dialog is Vellarium's own, which can only see the
+#     folders above. Screen readers and "Open with another app" are unavailable in the sandbox.
+#   * Printing works through the local print service (CUPS) socket; Read Aloud through the local
+#     speech service socket, if it's running.
+#
+# Folder list (~/.config/vellarium/folders), one folder per line, "rw" or "ro" first:
+#     rw ~/Documents
+#     ro ~/Downloads
+# Lines starting with # are ignored; folders that don't exist are skipped. Restart Vellarium after
+# editing it.
+#
+# Usage: vellarium-sandbox [files to open...]
+#        vellarium-sandbox --check     (does the sandbox start on this computer? exit 0 if yes)
+set -eu
+
+BIN="${VELLARIUM_BIN:-}"
+if [ -z "$BIN" ]; then
+  HERE=$(dirname "$(readlink -f "$0")")
+  for c in /opt/vellarium/bin/vellarium "$HERE/../target/release/wordcraft"; do
+    [ -x "$c" ] && { BIN=$(readlink -f "$c"); break; }
+  done
+fi
+
+say_error() {
+  printf 'vellarium-sandbox: %s\n' "$1" >&2
+  # Started from the menu there's no terminal to read, so show it in a window too.
+  if [ ! -t 2 ]; then
+    if command -v zenity >/dev/null 2>&1; then zenity --error --title=Vellarium --width=460 --text="$1" 2>/dev/null || true
+    elif command -v notify-send >/dev/null 2>&1; then notify-send -a Vellarium "Vellarium can't start" "$1" || true
+    fi
+  fi
+}
+
+command -v bwrap >/dev/null 2>&1 || {
+  say_error "The sandbox tool (bubblewrap) isn't installed. Install it with:  sudo apt install bubblewrap"
+  exit 1
+}
+
+if [ "${1:-}" = "--check" ]; then
+  exec bwrap --unshare-all --die-with-parent --ro-bind /usr /usr \
+    --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 /usr/bin/true
+fi
+
+[ -n "$BIN" ] && [ -x "$BIN" ] || { say_error "Can't find the Vellarium program. Set VELLARIUM_BIN or reinstall."; exit 1; }
+: "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
+
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}"
+VAULT="$DATA/vellarium"
+SETTINGS="$CONF/wordcraft"
+OWN_CACHE="$CACHE/vellarium"
+FOLDERS="$CONF/vellarium/folders"
+
+mkdir -p "$VAULT" "$SETTINGS" "$OWN_CACHE" "$CONF/vellarium"
+chmod 700 "$VAULT" "$SETTINGS" "$OWN_CACHE"
+
+if [ ! -e "$FOLDERS" ]; then
+  cat > "$FOLDERS" <<'LIST'
+# Folders Vellarium can see besides its vault, one per line: "rw" (read and write) or "ro"
+# (read only), then the folder. Lines starting with # are ignored. Restart Vellarium after a change.
+rw ~/Documents
+ro ~/Downloads
+LIST
+fi
+
+# Keep the files to open aside; "$@" is then rebuilt as the full bwrap command line.
+ARGS_FILE=$(mktemp); EXTRA=$(mktemp); DISPLAY_ARGS=$(mktemp); ENV_ARGS=$(mktemp)
+trap 'rm -f "$ARGS_FILE" "$EXTRA" "$DISPLAY_ARGS" "$ENV_ARGS"' EXIT
+for f in "$@"; do
+  case "$f" in -*) printf '%s\n' "$f" ;; *) readlink -f -- "$f" || printf '%s\n' "$f" ;; esac
+done > "$ARGS_FILE"
+
+# --- Folders the user listed ---
+while IFS= read -r line || [ -n "$line" ]; do
+  line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  case "$line" in ''|'#'*) continue ;; esac
+  mode=${line%%[[:space:]]*}; dir=${line#"$mode"}; dir=$(printf '%s' "$dir" | sed 's/^[[:space:]]*//')
+  case "$dir" in "~") dir=$HOME ;; "~/"*) dir="$HOME/${dir#"~/"}" ;; esac
+  case "$mode" in rw|ro) ;; *) echo "vellarium-sandbox: skipping '$line' (start it with rw or ro)" >&2; continue ;; esac
+  [ -d "$dir" ] || continue
+  dir=$(readlink -f "$dir")
+  # Never hand the whole home folder, or the folders that hold this sandbox's own settings, to the app.
+  case "$dir" in "$HOME"|/|"$CONF"|"$CONF/"*|"$HOME/.local"|"$HOME/.local/"*) echo "vellarium-sandbox: refusing to share $dir" >&2; continue ;; esac
+  # ...nor a folder that holds any of them (sharing /home would share all of your home).
+  case "$HOME/" in "$dir"/*) echo "vellarium-sandbox: refusing to share $dir" >&2; continue ;; esac
+  case "$CONF/" in "$dir"/*) echo "vellarium-sandbox: refusing to share $dir" >&2; continue ;; esac
+  if [ "$mode" = rw ]; then printf -- '--bind\n%s\n%s\n' "$dir" "$dir"; else printf -- '--ro-bind\n%s\n%s\n' "$dir" "$dir"; fi >> "$EXTRA"
+done < "$FOLDERS"
+
+# --- Display: Wayland socket, or the X11 socket and its cookie ---
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+  case "$WAYLAND_DISPLAY" in /*) WSOCK=$WAYLAND_DISPLAY ;; *) WSOCK="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ;; esac
+  [ -S "$WSOCK" ] && printf -- '--ro-bind\n%s\n%s\n--setenv\nWAYLAND_DISPLAY\n%s\n' "$WSOCK" "$WSOCK" "$WSOCK" >> "$DISPLAY_ARGS"
+fi
+if [ -n "${DISPLAY:-}" ]; then
+  printf -- '--ro-bind-try\n/tmp/.X11-unix\n/tmp/.X11-unix\n--setenv\nDISPLAY\n%s\n' "$DISPLAY" >> "$DISPLAY_ARGS"
+  XA="${XAUTHORITY:-$HOME/.Xauthority}"
+  [ -f "$XA" ] && printf -- '--ro-bind\n%s\n/run/vellarium/Xauthority\n--setenv\nXAUTHORITY\n/run/vellarium/Xauthority\n' "$XA" >> "$DISPLAY_ARGS"
+fi
+
+# --- Hide zenity so the app uses its own file dialog (zenity would show every folder) ---
+MASK=""
+command -v zenity >/dev/null 2>&1 && MASK=$(readlink -f "$(command -v zenity)")
+
+# --- Environment: start empty, pass on only what the window, fonts and language need ---
+for v in LANG LANGUAGE LC_ALL LC_CTYPE LC_NUMERIC LC_TIME LC_COLLATE LC_MONETARY LC_MESSAGES LC_PAPER \
+         LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION TZ \
+         XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION \
+         GDK_SCALE GDK_DPI_SCALE QT_SCALE_FACTOR WINIT_X11_SCALE_FACTOR XCURSOR_THEME XCURSOR_SIZE GTK_THEME \
+         WGPU_BACKEND LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE; do
+  eval "val=\${$v-__unset__}"
+  [ "$val" = __unset__ ] || printf -- '--setenv\n%s\n%s\n' "$v" "$val" >> "$ENV_ARGS"
+done
+
+# --- The command line, in order: fixed sandbox, then the shares, then the program and its files ---
+set -- \
+  --unshare-all --die-with-parent --new-session --cap-drop ALL \
+  --hostname vellarium \
+  --clearenv \
+  --setenv HOME "$HOME" --setenv USER "${USER:-$(id -un)}" --setenv PATH /usr/bin:/bin \
+  --setenv XDG_RUNTIME_DIR "$XDG_RUNTIME_DIR" \
+  --setenv XDG_DATA_HOME "$HOME/.local/share" --setenv XDG_CONFIG_HOME "$HOME/.config" \
+  --setenv XDG_CACHE_HOME "$HOME/.cache" \
+  --setenv WORDCRAFT_FILE_DIALOG builtin \
+  --setenv DBUS_SESSION_BUS_ADDRESS unix:path=/run/vellarium/no-bus \
+  --ro-bind /usr /usr \
+  --ro-bind /etc /etc \
+  --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc \
+  --dev /dev \
+  --dev-bind-try /dev/dri /dev/dri \
+  --ro-bind-try /sys/dev/char /sys/dev/char \
+  --ro-bind-try /sys/devices /sys/devices \
+  --ro-bind-try /sys/bus/pci /sys/bus/pci \
+  --tmpfs /tmp \
+  --tmpfs /run \
+  --dir "$XDG_RUNTIME_DIR" --chmod 0700 "$XDG_RUNTIME_DIR" \
+  --tmpfs "$HOME" \
+  --bind "$VAULT" "$HOME/.local/share/vellarium" \
+  --bind "$SETTINGS" "$HOME/.config/wordcraft" \
+  --bind "$OWN_CACHE" "$HOME/.cache" \
+  --ro-bind "$BIN" /run/vellarium/vellarium
+while IFS= read -r a; do set -- "$@" "$a"; done < "$ENV_ARGS"
+while IFS= read -r a; do set -- "$@" "$a"; done < "$DISPLAY_ARGS"
+for d in "$HOME/.local/share/fonts" "$HOME/.fonts" "$CONF/fontconfig" "$CONF/dconf" "$CONF/gtk-3.0"; do
+  case "$d" in "$HOME"/*) [ -e "$d" ] && set -- "$@" --ro-bind "$d" "$d" ;; esac
+done
+[ -d "$CACHE/fontconfig" ] && set -- "$@" --ro-bind "$CACHE/fontconfig" "$HOME/.cache/fontconfig"
+while IFS= read -r a; do set -- "$@" "$a"; done < "$EXTRA"
+[ -n "$MASK" ] && set -- "$@" --ro-bind /dev/null "$MASK"
+[ -S /run/cups/cups.sock ] && set -- "$@" --ro-bind /run/cups/cups.sock /run/cups/cups.sock
+[ -S "$XDG_RUNTIME_DIR/speech-dispatcher/speechd.sock" ] && \
+  set -- "$@" --ro-bind "$XDG_RUNTIME_DIR/speech-dispatcher" "$XDG_RUNTIME_DIR/speech-dispatcher"
+set -- "$@" --chdir "$HOME" /run/vellarium/vellarium
+while IFS= read -r a; do set -- "$@" "$a"; done < "$ARGS_FILE"
+
+[ -n "${VELLARIUM_SANDBOX_DEBUG:-}" ] && printf '%s\n' "$@" >&2
+rm -f "$ARGS_FILE" "$EXTRA" "$DISPLAY_ARGS" "$ENV_ARGS"
+exec bwrap "$@"

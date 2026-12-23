@@ -34,6 +34,15 @@ https://github.com/storytold/wordcraft/security.
   - Locking (by hand or after the idle time) wipes the key and covers the window.
   - The vault folder and its key file are owner-only (0700 / 0600).
 
+- **Sandbox** (`sandbox/vellarium-sandbox`, bubblewrap): its own empty network; an empty home with only
+  the vault, settings, fonts and the folders in `~/.config/vellarium/folders` (which the app can't change,
+  and which refuses your whole home, folders above it and the settings folders); read-only system
+  folders and program file; private `/tmp`; no capabilities, no new privileges, no other processes; a
+  cleared environment; no D-Bus. Printing goes through the CUPS socket and Read Aloud through the speech
+  service socket, when present. On Ubuntu 24.04-based systems that restrict user namespaces, the
+  installer offers Ubuntu's own `bwrap-userns-restrict` AppArmor profile; without it the sandbox can't
+  start and the installer says so.
+
 ## Known limits
 
 Be clear about what this does **not** protect against:
@@ -45,8 +54,11 @@ Be clear about what this does **not** protect against:
   document's name in the window title.
 - **Printing and the clipboard** go through the system as usual.
 - **Importers are the riskiest code.** Opening an untrusted Word, OpenDocument or RTF file exercises large
-  parsers. Rust's memory safety removes whole classes of bugs, but not all. Running Vellarium under the
-  sandbox wrapper and AppArmor profile (planned) limits what a bad document could reach.
+  parsers. Rust's memory safety removes whole classes of bugs, but not all. The sandbox limits what a bad
+  document could reach; it can still read and change the vault and the folders you share, and use the
+  display. The sandbox has no system-call filter (seccomp) yet, so it relies on the kernel's namespaces.
+- **Running the program directly** (`target/release/wordcraft`) skips the sandbox. The menu entry and the
+  `vellarium` command use it.
 - **No independent review yet.** The encryption design and its use haven't been audited by a third party.
 - **There is no passphrase recovery.** A forgotten passphrase means the documents are gone.
 

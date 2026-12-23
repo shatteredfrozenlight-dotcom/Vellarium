@@ -1,12 +1,12 @@
 # Vellarium roadmap
 
-Done: offline build (no network code), encrypted vault with `.vellarium` documents, sealed crash recovery,
+Done: offline build (no network code), the sandbox, encrypted vault with `.vellarium` documents, sealed crash recovery,
 lock and auto-lock, passphrase change, glass themes, Print Preview pane, export to the common formats.
 
 Next, roughly in order:
 
-1. **Confinement.** An AppArmor profile and a bubblewrap launcher, so that even a bug in a document
-   importer can't reach the network or files outside your documents.
+1. **Confinement.** Done: the bubblewrap sandbox (no network; only the vault and the folders you list).
+   Next: an AppArmor profile, and a system-call filter (seccomp) for the sandbox.
 2. **Plaintext leaks.** Check printing, the clipboard and temporary files for unencrypted copies.
 3. **Unlocking.** Optional security key (FIDO2) unlock.
 4. **Spell check** languages bundled, since Vellarium can't download them.

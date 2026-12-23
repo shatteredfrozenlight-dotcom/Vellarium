@@ -82,10 +82,47 @@ fi
 rm -f "$HOME/.local/bin/vellum" "$HOME/.local/share/applications/vellum.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/vellum.svg" "$HOME/.local/share/icons/hicolor/256x256/apps/vellum.png"
 
+# The sandbox (bubblewrap): no network, and only the vault, settings and the folders you list.
+LAUNCH="$DIR/sandbox/vellarium-sandbox"
+SANDBOXED=1
+if ! command -v bwrap >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    say "Installing the sandbox tool, bubblewrap (sudo)"
+    sudo apt-get install -y bubblewrap || true
+  fi
+fi
+if ! command -v bwrap >/dev/null 2>&1; then
+  SANDBOXED=0; WHY="bubblewrap isn't installed (sudo apt install bubblewrap)"
+elif ! sh "$LAUNCH" --check >/dev/null 2>&1; then
+  # Ubuntu 24.04 and systems built on it can stop programs from making the private "user namespace"
+  # the sandbox needs, unless an AppArmor profile allows it. Ubuntu provides one for bubblewrap.
+  EXTRA_PROFILE=/usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+  echo
+  echo "This system blocks the sandbox from starting (AppArmor user-namespace restriction)."
+  echo "Ubuntu's own fix is its 'bwrap-userns-restrict' AppArmor profile: it lets bubblewrap make a"
+  echo "sandbox and takes every privilege away from what runs inside. It affects only bubblewrap."
+  ANS=n
+  if [ -t 0 ]; then printf "Install that profile now? (sudo) [y/N] "; read -r ANS || ANS=n; fi
+  case "$ANS" in y*|Y*)
+    [ -f "$EXTRA_PROFILE" ] || sudo apt-get install -y apparmor-profiles || true
+    if [ -f "$EXTRA_PROFILE" ]; then
+      sudo install -m 0644 "$EXTRA_PROFILE" /etc/apparmor.d/bwrap-userns-restrict
+      sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict || true
+    fi ;;
+  esac
+  if ! sh "$LAUNCH" --check >/dev/null 2>&1; then
+    SANDBOXED=0; WHY="this system doesn't allow the sandbox to start"
+  fi
+fi
+
 # Menu entry and a `vellarium` command, in your own folders.
 say "Adding Vellarium to your applications menu"
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
-ln -sf "$DIR/target/release/wordcraft" "$HOME/.local/bin/vellarium"
+if [ "$SANDBOXED" = 1 ]; then
+  ln -sf "$LAUNCH" "$HOME/.local/bin/vellarium"
+else
+  ln -sf "$DIR/target/release/wordcraft" "$HOME/.local/bin/vellarium"
+fi
 cp -f "$DIR/assets/app-icon/vellarium.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/vellarium.svg"
 cat > "$HOME/.local/share/applications/vellarium.desktop" <<DESKTOP
 [Desktop Entry]
@@ -121,4 +158,14 @@ if command -v apt-get >/dev/null 2>&1; then
 fi
 
 echo
-echo "Done. Vellarium is in your applications menu (Office), or run:  vellarium"
+if [ "$SANDBOXED" = 1 ]; then
+  CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+  echo "Done. Vellarium is in your applications menu (Office), or run:  vellarium"
+  echo "It runs in a sandbox with no network. Besides its vault it can see only the folders listed in"
+  echo "(the list is made the first time Vellarium starts):"
+  echo "  $CONF/vellarium/folders   (to begin with: ~/Documents read-write, ~/Downloads read-only)"
+else
+  echo "Done, but WITHOUT the sandbox: $WHY."
+  echo "Vellarium still has no network code and still encrypts your vault; fix the above and run"
+  echo "  sh install.sh   again to turn the sandbox on."
+fi

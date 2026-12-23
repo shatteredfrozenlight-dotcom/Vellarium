@@ -28,6 +28,20 @@ glass interface.
 - Read Aloud talks to the speech service only over a local socket, never TCP.
 - Saved Word files name the app as "Vellarium".
 
+**Sandboxed**
+
+The menu entry and the `vellarium` command start Vellarium inside a sandbox (bubblewrap), so even a bug
+in the app can't reach much:
+
+- No network at all, not even to other programs on your own computer.
+- Your home folder is replaced by an empty one. The app sees its vault, its settings, your fonts and only
+  the folders you list in `~/.config/vellarium/folders`: at first `~/Documents` (read and write) and
+  `~/Downloads` (read only). Add a line such as `rw ~/Writing` to share another folder, then restart.
+- The app can't change that list or its own program file, gains no privileges, and can't see other
+  programs.
+- The file dialog is Vellarium's own, showing only those folders. Screen readers and "Open with another
+  app" don't work inside the sandbox yet.
+
 **The vault**
 
 - On first start you create a passphrase; after that Vellarium opens only once it is unlocked.
@@ -70,7 +84,7 @@ Vellarium is built from source for now. Tested on Linux Mint 22 / Ubuntu 24.04.
    ```
 
    `--with-deps` installs the build libraries with `apt` (it asks for your password). The installer builds
-   Vellarium, adds it to your applications menu and a `vellarium` command, and offers a set of about 50 free fonts
+   Vellarium, sets up the sandbox, adds it to your applications menu and a `vellarium` command, and offers a set of about 50 free fonts
    (including look-alikes for Times New Roman, Arial, Calibri and Cambria, so shared Word files keep their
    layout).
 
@@ -90,7 +104,8 @@ from inside Vellarium.
 - File *names* in the vault folder, which aren't encrypted (their contents are).
 - Printing and the clipboard, which go through the system as usual.
 - Bugs in the document importers. Opening an untrusted Word file is the riskiest thing a word processor does.
-  System-level confinement (AppArmor and a sandbox wrapper) is the next planned step.
+  The sandbox limits what a bad file could reach to the vault and the folders you share; an AppArmor
+  profile is the next planned layer.
 
 See [SECURITY.md](SECURITY.md) for details and how to report a problem.
 
