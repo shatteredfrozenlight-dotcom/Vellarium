@@ -1,10 +1,10 @@
 //! The Normal template (#4237, ADR 0002): the saved defaults every new blank document starts
-//! from. It is a WordCraft-written `Normal.dotx` (in the settings folder on the desktop, under
+//! from. It is a Vellum-written `Normal.dotx` (in the settings folder on the desktop, under
 //! its own `localStorage` key on the web), read with the same docx reader as any document.
 //!
 //! Set As Default re-reads the template, changes only what was set and writes it back whole
 //! ([`NormalStore::save`] replaces it atomically), so two windows lose nothing but the same
-//! property. A missing template means WordCraft's built-in formatting; a damaged or oversized
+//! property. A missing template means Vellum's built-in formatting; a damaged or oversized
 //! one too, with a status message, never a panic. Text language is never stored: Proofing
 //! Language › Set As Default (`prefs.default_language`) owns it.
 //!

@@ -398,7 +398,7 @@ fn add_to_dictionary_takes_only_words_the_file_keeps() {
     wordcraft_proof::remove_word("zxqengtrimmed");
 }
 
-/// #5840: WordCraft supports choosing a freestanding custom.dic dictionary file (including
+/// #5840: Vellum supports choosing a freestanding custom.dic dictionary file (including
 /// UTF-16LE with BOM as written by Microsoft Word), using it in conjunction with the main
 /// dictionary, and persisting additions back to it in the same encoding.
 #[test]
@@ -1860,7 +1860,7 @@ fn any_bold(s: &Session) -> bool {
 #[test]
 fn paste_from_another_program_does_not_bring_back_our_fragment() {
     // Review on #6225: when another program owns the clipboard, matching text must not make
-    // Paste put WordCraft's own formatted fragment back.
+    // Paste put Vellum's own formatted fragment back.
     let mut s = s();
     run(&mut s, "document.setText", json!({"text": "Bold"}));
     run(&mut s, "select.all", json!({}));
@@ -5513,7 +5513,7 @@ fn tracked_style_change_round_trips_through_docx() {
     let ch = st.chr_change.as_ref().expect("the change survives the round trip");
     assert_eq!(ch.old.bold, None, "the change keeps Heading 1 as it was");
     let rev = d.revisions.get(ch.rev as usize).expect("the revision is read back");
-    assert_eq!((rev.kind, rev.author.as_str()), (RevisionKind::Format, "WordCraft User"));
+    assert_eq!((rev.kind, rev.author.as_str()), (RevisionKind::Format, "Vellum User"));
 
     // And the change is resolved on the reopened document.
     let mut r = Session::new(d);
@@ -6042,7 +6042,7 @@ fn set_author_refuses_blank_names_and_clamps_long_ones() {
     let mut s = s();
     for bad in [json!(null), json!({}), json!({"name": 5}), json!({"name": ""}), json!({"name": " \t\n "}), json!({"name": "\u{0}\u{7}"})] {
         assert!(s.run("file.setAuthor", &bad).is_err(), "{bad} should be refused");
-        assert_eq!(s.author, "WordCraft User", "a refused name leaves the author alone");
+        assert_eq!(s.author, "Vellum User", "a refused name leaves the author alone");
     }
     run(&mut s, "file.setAuthor", json!({"name": "Ada\u{0}\u{1b} Lovelace"}));
     assert_eq!(s.author, "Ada Lovelace", "control characters can't reach the saved XML");
@@ -6995,7 +6995,7 @@ fn update_toc_clears_stale_field_result_for_docx_span() {
 }
 
 /// #877: computing a field's result clears `w:dirty` — the result is no longer stale, like
-/// Word's F9. A field WordCraft can't compute keeps the flag so Word refreshes it on open.
+/// Word's F9. A field Vellum can't compute keeps the flag so Word refreshes it on open.
 #[test]
 fn update_fields_clears_dirty() {
     let mut s = s();
@@ -7027,7 +7027,7 @@ fn update_fields_clears_dirty() {
 
 /// #877/#878: an imported TOC field whose begin marker carries `w:dirty` (a generator wrote a
 /// placeholder result and asked Word to refresh it on open) keeps the flag through saves until
-/// WordCraft computes the entries: Update Table replaces the placeholder in place (#878) and
+/// Vellum computes the entries: Update Table replaces the placeholder in place (#878) and
 /// clears the flag, like Word's F9. Undo brings the dirty imported field back.
 #[test]
 fn imported_dirty_toc_updates_in_place_and_clears() {
@@ -8219,7 +8219,7 @@ fn paste_content_prefers_external_html_when_rtf_matches_session_clipboard() {
     }
 }
 
-/// Pasting with no text payload or empty text but matching HTML and RTF uses WordCraft's session clipboard
+/// Pasting with no text payload or empty text but matching HTML and RTF uses Vellum's session clipboard
 /// fragment, preserving custom text box parts (#5785, #5859).
 #[test]
 fn paste_content_uses_session_clipboard_when_html_and_rtf_match_without_text() {
@@ -8254,7 +8254,7 @@ fn paste_content_uses_session_clipboard_when_html_and_rtf_match_without_text() {
 }
 
 /// On macOS, arboard wraps HTML in `<html><head>…</head><body>…</body></html>`, so the
-/// round-tripped HTML never equals what WordCraft stored. The session clipboard must still be
+/// round-tripped HTML never equals what Vellum stored. The session clipboard must still be
 /// recognised when RTF matches or HTML matches after unwrapping (#5859).
 #[test]
 fn paste_content_uses_session_clipboard_when_macos_wraps_html() {
@@ -8292,7 +8292,7 @@ fn paste_content_uses_session_clipboard_when_macos_wraps_html() {
     assert!(avail.contains(&"formatted"), "formatted format is available for pasteSpecial when HTML is wrapped on macOS");
 }
 
-/// Pasting external RTF when HTML matches WordCraft's session clipboard does not return the old
+/// Pasting external RTF when HTML matches Vellum's session clipboard does not return the old
 /// session fragment with its custom parts (#5785, #5859).
 #[test]
 fn paste_content_does_not_use_session_clipboard_when_html_matches_but_rtf_differs() {
@@ -8309,7 +8309,7 @@ fn paste_content_does_not_use_session_clipboard_when_html_matches_but_rtf_differ
     }
 }
 
-/// Pasting external RTF when plain text matches WordCraft's session clipboard does not return the
+/// Pasting external RTF when plain text matches Vellum's session clipboard does not return the
 /// old session fragment with its custom parts, even when privateClipboard is omitted (#5785, #5859).
 #[test]
 fn paste_content_does_not_use_session_clipboard_when_text_matches_but_rtf_differs() {
@@ -8330,7 +8330,7 @@ fn paste_content_does_not_use_session_clipboard_when_text_matches_but_rtf_differ
 }
 
 /// When another app copies different RTF (`privateClipboard: false`), plain text matching
-/// WordCraft's session clipboard does not return the old session fragment (#5785, #5859).
+/// Vellum's session clipboard does not return the old session fragment (#5785, #5859).
 #[test]
 fn paste_content_does_not_use_session_clipboard_when_another_app_copied_rtf() {
     let mut s = s();
@@ -8519,7 +8519,7 @@ fn arrange_bounds_resizes_and_moves_objects() {
     assert_eq!(box_area(&mut s).rect, n);
 }
 
-/// A frame anchored to a page and moved in WordCraft is placed by its paragraph from then on: the
+/// A frame anchored to a page and moved in Vellum is placed by its paragraph from then on: the
 /// file's page number goes, or the save would put it back. Only resized, it stays on that page.
 #[test]
 fn an_odt_frame_moved_from_its_page_loses_the_page_number() {
@@ -12538,7 +12538,7 @@ fn word_xml_and_web_pages_saved_as_doc_open_by_content() {
     }
 }
 
-/// #569: a playlist (.m3u / .m3u8) — or any file with an extension WordCraft doesn't know —
+/// #569: a playlist (.m3u / .m3u8) — or any file with an extension Vellum doesn't know —
 /// opens as plain text with its encoding detected, like Word's text import; a binary file is a
 /// clean error, never garbage or a panic.
 #[test]
@@ -16226,7 +16226,7 @@ fn html_converted_to_docx_keeps_bold_headers_and_right_aligned_cells() {
 #[test]
 fn exported_page_images_draw_headers_at_full_strength() {
     // file.exportPng (and `wordcraft-cli render`) drew headers and footers dimmed, as the screen
-    // does while the body is edited; Word's exported pages and WordCraft's PDF don't.
+    // does while the body is edited; Word's exported pages and Vellum's PDF don't.
     let mut s = s();
     run(&mut s, "text.insert", json!({"text": "Body"}));
     let mut hp = wordcraft_doc::Paragraph::with_text("HEADER", wordcraft_doc::props::CharProps { size: Some(28.0), ..Default::default() });
@@ -18563,7 +18563,7 @@ fn an_if_unchanged_save_leaves_a_file_another_program_changed() {
 }
 
 /// #9865: a template saved over the document's own file is the file now, so AutoSave goes on
-/// from it instead of taking WordCraft's own write for another program's.
+/// from it instead of taking Vellum's own write for another program's.
 #[test]
 fn a_template_saved_over_the_own_file_keeps_autosave_going() {
     use serde_json::json;

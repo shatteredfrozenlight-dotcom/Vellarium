@@ -1,4 +1,4 @@
-//! WordCraft engine: the editing session and its commands.
+//! Vellum engine: the editing session and its commands.
 //!
 //! **Everything is a command.** Each user-visible action is a [`CommandSpec`] with a stable id
 //! (`format.bold`, `insert.table`), a label, the ribbon/menu location, a default shortcut, a
@@ -6,6 +6,8 @@
 //! CLI, the JSON control channel and the MCP server all call [`Session::run`].
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+/// Names the app in saved Word files' `docProps/app.xml`.
+pub use wordcraft_docx::set_application_name;
 pub mod catalog;
 pub mod cmd;
 pub mod custom_dict;

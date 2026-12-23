@@ -13,9 +13,9 @@ use serde_json::json;
 #[cfg(target_os = "macos")]
 use wordcraft_ui_egui::{WordApp, i18n};
 
-const APP_NAME: &str = "WordCraft";
-const ABOUT: &str = "About WordCraft";
-const QUIT: &str = "Quit WordCraft";
+const APP_NAME: &str = "Vellum";
+const ABOUT: &str = "About Vellum";
+const QUIT: &str = "Quit Vellum";
 
 /// Edit menu entries: `(command id, English label, default macOS chord)`.
 const EDIT_ITEMS: [Option<(&str, &str, Option<Chord>)>; 9] = [
@@ -99,7 +99,7 @@ fn layout_with(tr: &dyn Fn(&'static str) -> String, enabled_mask: u8, chords: &[
     let edit_menu = Menu::new(tr("Edit"), edit_children).role(MenuRole::Edit);
 
     let bar = MenuBar::new(vec![app_menu, edit_menu]);
-    // `mac_layout` words About as the template; WordCraft's catalogs translate the whole label.
+    // `mac_layout` words About as the template; Vellum's catalogs translate the whole label.
     let label = |s: &'static str| {
         tr(match s {
             "About {app}" => ABOUT,
@@ -108,7 +108,7 @@ fn layout_with(tr: &dyn Fn(&'static str) -> String, enabled_mask: u8, chords: &[
         })
     };
     let mut layout = mac_layout(&bar, &LayoutOptions::new(APP_NAME).label(&label));
-    // WordCraft's document menus live in its ribbon; keep only the application and Edit menus.
+    // Vellum's document menus live in its ribbon; keep only the application and Edit menus.
     layout.bar.menus.retain(|menu| matches!(menu.role, MenuRole::App | MenuRole::Edit));
     layout
 }
@@ -223,7 +223,7 @@ pub(super) fn install(ctx: &egui::Context, app: &WordApp) -> Option<NativeMenu> 
     if let Some(menu) = &mut menu {
         menu.set_modal_rules(modal_rules(field));
     } else {
-        log::warn!("the WordCraft application menu could not be installed");
+        log::warn!("the Vellum application menu could not be installed");
     }
     menu
 }
@@ -284,13 +284,13 @@ impl craft::menu::Backend for FakeBackend {
 mod tests {
     use super::*;
 
-    /// The catalogs translate "About WordCraft" and have no "About {app}" row.
+    /// The catalogs translate "About Vellum" and have no "About {app}" row.
     #[test]
     fn about_shows_the_catalogs_translation() {
-        let translate = |s: &'static str| if s == "About WordCraft" { "Über WordCraft".to_owned() } else { s.to_owned() };
+        let translate = |s: &'static str| if s == "About Vellum" { "Über Vellum".to_owned() } else { s.to_owned() };
         let layout = layout(&translate);
         let about = layout.bar.items().into_iter().find(|item| item.role == Some(ItemRole::About)).unwrap();
-        assert_eq!(about.label, "Über WordCraft");
+        assert_eq!(about.label, "Über Vellum");
     }
 
     /// ⌘Q and the menu's Quit run `ui.quit`, which asks about unsaved documents; craft's built-in Quit only closes the root window (#8709).

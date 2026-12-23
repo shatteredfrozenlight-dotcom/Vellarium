@@ -5,7 +5,7 @@
 //! turns it back on); the status bar's missing-fonts menu opens it by hand.
 //!
 //! The list is `font.missing`'s ([`wordcraft_engine::cmd::font::missing_fonts`]), so agents read
-//! the same fonts and pages without the box. WordCraft only links to the page: it never
+//! the same fonts and pages without the box. Vellum only links to the page: it never
 //! downloads or bundles the fonts.
 
 use std::cell::Cell;
@@ -121,7 +121,7 @@ pub(crate) fn tick(app: &mut WordApp) {
         return;
     }
     remember(app, id);
-    // A new document has no file: its fonts are WordCraft's choice, not a document's from elsewhere.
+    // A new document has no file: its fonts are Vellum's choice, not a document's from elsewhere.
     if !app.ui.font_download_notice || app.session.path.is_none() {
         return;
     }
@@ -133,7 +133,7 @@ pub(crate) fn tick(app: &mut WordApp) {
 /// What the box's clicks ask of the app, which the box cannot reach itself; [`settle`] applies them in the pass
 /// they were made in.
 enum Ask {
-    /// Open the publisher's page in the browser: WordCraft downloads nothing itself.
+    /// Open the publisher's page in the browser: Vellum downloads nothing itself.
     Download(String),
     /// The opt-out was changed to this; kept at once, however the box is closed.
     OptOut(bool),
@@ -181,11 +181,11 @@ fn system_install_steps() -> &'static str {
     if cfg!(target_arch = "wasm32") {
         ""
     } else if cfg!(target_os = "windows") {
-        tl!("Or install it for every app: select the font files, right-click and choose Install, then restart WordCraft.")
+        tl!("Or install it for every app: select the font files, right-click and choose Install, then restart Vellum.")
     } else if cfg!(target_os = "macos") {
-        tl!("Or install it for every app: double-click each font file and choose Install in Font Book, then restart WordCraft.")
+        tl!("Or install it for every app: double-click each font file and choose Install in Font Book, then restart Vellum.")
     } else {
-        tl!("Or install it for every app: copy the font files to the .local/share/fonts folder in your home folder, then restart WordCraft.")
+        tl!("Or install it for every app: copy the font files to the .local/share/fonts folder in your home folder, then restart Vellum.")
     }
 }
 
@@ -312,11 +312,11 @@ impl StackDialog for FontBox {
                 if *download_requested {
                     Text::new(download_notice()).role(TypeRole::BodyStrong).show(ui);
                 }
-                // Whose part the licence is: WordCraft only points at the publisher's page.
+                // Whose part the licence is: Vellum only points at the publisher's page.
                 Text::new(tl!("Fonts come with licence terms. Read the publisher's terms on the download page: following them is up to you."))
                     .shade(Shade::Faint)
                     .show(ui);
-                Text::new(tl!("Then add it to WordCraft")).show(ui);
+                Text::new(tl!("Then add it to Vellum")).show(ui);
                 Line::new().show(ui, |ui, _| {
                     Badge::count(1).show(ui);
                     Text::new(tl!("Download the font. If it comes as a .zip file, unpack it.")).show(ui);

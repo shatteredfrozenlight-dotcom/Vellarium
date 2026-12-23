@@ -1,4 +1,4 @@
-//! WordCraft desktop app.
+//! Vellum desktop app.
 //!
 //! Usage: `wordcraft [--control <port>] [--control-token <hex>] [--control-token-file <path>]
 //! [--sample] [files…]`; `--help` prints `USAGE`.
@@ -206,7 +206,7 @@ fn has_x11_file_panel_handle(window: &(impl winit::raw_window_handle::HasWindowH
 }
 
 /// Each window's X11 id as the desktop portal names a parent window (`x11:<hex id>`), so an app
-/// chooser WordCraft asks for opens over the window that asked rather than behind it (#8823).
+/// chooser Vellum asks for opens over the window that asked rather than behind it (#8823).
 /// Wayland windows are left out: the portal needs an exported handle there.
 #[cfg(target_os = "linux")]
 fn chooser_parents(root: &eframe::Frame, windows: &DialogWindows) -> Vec<(egui::ViewportId, String)> {
@@ -373,15 +373,15 @@ fn x11_libraries() -> Result<(), String> {
     if missing.is_empty() { Ok(()) } else { Err(missing.join("; ")) }
 }
 
-/// The type of the "make WordCraft the default app" button's action.
+/// The type of the "make Vellum the default app" button's action.
 type MakeDefault = Box<dyn Fn() -> Result<DefaultApp, DefaultAppError>>;
 
 /// What the app takes from its host beyond the runtime: File › Print through the system spooler,
 /// personal templates (#2852, made on first save in `Templates` in the settings folder), and making
-/// WordCraft the default app for Word documents (#295; macOS has no way to, so no button there).
+/// Vellum the default app for Word documents (#295; macOS has no way to, so no button there).
 fn services(spool: Spool, intake: FileIntake, nightly: bool) -> Services {
     // Nightly never claims the stable app's file associations: the button would rewrite the same
-    // OS registration the stable WordCraft owns.
+    // OS registration the stable Vellum owns.
     #[cfg(any(unix, windows))]
     let make_default_app = (!cfg!(target_os = "macos") && !nightly)
         .then(|| -> MakeDefault { Box::new(|| craft::platform::default_app::make_default(&default_apps::identity())) });
@@ -422,7 +422,7 @@ fn app_icon() -> Option<egui::IconData> {
 }
 
 const USAGE: &str = "\
-wordcraft — the WordCraft desktop app
+wordcraft — the Vellum desktop app
 
 USAGE:
   wordcraft [--sample] [FILE…]
@@ -554,7 +554,7 @@ fn report_launch_profile_error(error: &str) {
             return;
         }
         let _ = rfd::MessageDialog::new()
-            .set_title("WordCraft Nightly")
+            .set_title("Vellum Nightly")
             .set_description(error)
             .set_level(rfd::MessageLevel::Error)
             .set_buttons(rfd::MessageButtons::Ok)
@@ -670,10 +670,12 @@ fn main() -> eframe::Result {
     // Before any thread or logger starts: re-exec on Linux glibc with MALLOC_TRIM_THRESHOLD_
     // fixed so large freed document/render buffers return to the OS.
     wordcraft_engine::malloc_tuning::apply();
+    // Saved Word files name this app, not the one it was forked from.
+    wordcraft_engine::set_application_name("Vellum");
     // First, so the panic hook (set once, by this call; the later one only gives it the crash-log
     // folder) and every start-up warning are recorded.
     let logger = logs::install(LogNames::new("wordcraft"));
-    crash::install("WordCraft", env!("CARGO_PKG_VERSION"), None);
+    crash::install("Vellum", env!("CARGO_PKG_VERSION"), None);
     #[cfg(target_os = "linux")]
     if let Some(e) = start_over_failed {
         log::error!("couldn't start again without another program's AppImage variables, so the self-update is off in this window: {e}");
@@ -775,8 +777,8 @@ fn main() -> eframe::Result {
         match settings_dir.as_ref().filter(|_| prefs::enabled()).map(|d| d.join("logs")) {
             Some(dir) => match logger.attach_dir(&dir) {
                 Ok(path) => {
-                    crash::install("WordCraft", env!("CARGO_PKG_VERSION"), Some(dir));
-                    log::info!("WordCraft {} ({}), log file {}", env!("CARGO_PKG_VERSION"), build_sha(), path.display());
+                    crash::install("Vellum", env!("CARGO_PKG_VERSION"), Some(dir));
+                    log::info!("Vellum {} ({}), log file {}", env!("CARGO_PKG_VERSION"), build_sha(), path.display());
                 }
                 // Standard error only by now (`attach_dir` gave up on the file).
                 Err(e) => log::warn!("no log file: {e}"),
@@ -874,7 +876,7 @@ fn main() -> eframe::Result {
         }
     };
     let session_health_warning: Option<String> = health_unavailable.then(|| {
-        "WordCraft Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
+        "Vellum Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
             .to_string()
     });
     let previous_nightly_unclean = nightly_record.as_ref().is_some_and(nightly_session::Session::previous_unclean);
@@ -1004,7 +1006,7 @@ fn main() -> eframe::Result {
         }
         if previous_nightly_unclean {
             app.status_long(
-                    "The previous WordCraft Nightly session did not finish normally. You can report a problem from Help › About. No diagnostics have been sent.",
+                    "The previous Vellum Nightly session did not finish normally. You can report a problem from Help › About. No diagnostics have been sent.",
                 );
             noticed_in_window.store(true, std::sync::atomic::Ordering::Relaxed);
         }
@@ -1379,7 +1381,7 @@ mod smoke {
         run.settle();
         assert!(run.app.app.dialog_host_mut().shows_modal());
         let tree = run.frames.tree();
-        for label in ["WordCraft", "Contributors", "Models", "Language data"] {
+        for label in ["Vellum", "Contributors", "Models", "Language data"] {
             assert!(tree.keys().into_iter().any(|key| craft::ui::testing::access::name(&tree, key) == Some(label)), "About exposes {label}");
         }
         run.step(vec![egui::Event::Key {

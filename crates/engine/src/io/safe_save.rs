@@ -11,7 +11,7 @@
 //!
 //! When the folder refuses the temporary file (macOS privacy protection, #2138, or a read-only
 //! folder), an existing destination is never written in place: it is left exactly as it was and
-//! the error says to use Save As to another folder or to give WordCraft access to this one. Only
+//! the error says to use Save As to another folder or to give Vellum access to this one. Only
 //! a destination that doesn't exist yet, so has no previous version to lose, is created directly;
 //! a failed direct write removes it again.
 use std::fs::{self, File, OpenOptions};
@@ -324,10 +324,10 @@ fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut Fi
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
             return Err(guided(
                 refused,
-                "This folder doesn't let WordCraft create the temporary file a safe save needs, so the existing file was left unchanged.",
+                "This folder doesn't let Vellum create the temporary file a safe save needs, so the existing file was left unchanged.",
             ));
         }
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "WordCraft can't create files in this folder.")),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "Vellum can't create files in this folder.")),
         Err(e) => return Err(e),
     };
     // Closed before its metadata is read: Windows settles a file's last-write time only then.
@@ -389,14 +389,14 @@ pub(super) fn has_error<T: std::error::Error + 'static>(err: &io::Error) -> bool
 /// `e`, then `why`, then how to save anyway: Save As to another folder, or access to this one.
 fn guided(e: io::Error, why: &str) -> io::Error {
     let access = if cfg!(target_os = "macos") {
-        "allow WordCraft to use this folder in System Settings › Privacy & Security › Files and Folders"
+        "allow Vellum to use this folder in System Settings › Privacy & Security › Files and Folders"
     } else {
         "get write access to this folder"
     };
     io::Error::new(e.kind(), Guided(format!("{e}. {why} Use Save As to save the document in another folder, or {access}, then save again.")))
 }
 
-/// A permission error on macOS usually means its privacy protection keeps WordCraft out of the
+/// A permission error on macOS usually means its privacy protection keeps Vellum out of the
 /// folder; say where to allow it (errors from [`guided`] already do).
 fn explain(e: io::Error) -> io::Error {
     let worded = has_error::<Guided>(&e);
@@ -404,7 +404,7 @@ fn explain(e: io::Error) -> io::Error {
         return io::Error::new(
             e.kind(),
             format!(
-                "{e}. macOS may be blocking WordCraft from this folder: allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else"
+                "{e}. macOS may be blocking Vellum from this folder: allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else"
             ),
         );
     }
@@ -1208,13 +1208,13 @@ fn persistent_recovery_root_with(mut env: impl FnMut(&str) -> Option<std::ffi::O
         return Some(profile.join("recovery"));
     }
     if cfg!(target_os = "macos") {
-        return non_empty_abs(env("HOME")).map(|h| h.join("Library/Application Support/WordCraft/recovery"));
+        return non_empty_abs(env("HOME")).map(|h| h.join("Library/Application Support/Vellum/recovery"));
     }
     if cfg!(windows) {
         return non_empty_abs(env("APPDATA"))
             .or_else(|| non_empty_abs(env("LOCALAPPDATA")))
             .or_else(|| non_empty_abs(env("USERPROFILE")).map(|p| p.join("AppData").join("Local")))
-            .map(|r| r.join("WordCraft").join("recovery"));
+            .map(|r| r.join("Vellum").join("recovery"));
     }
     non_empty_abs(env("XDG_CONFIG_HOME"))
         .or_else(|| non_empty_abs(env("HOME")).map(|h| h.join(".config")))

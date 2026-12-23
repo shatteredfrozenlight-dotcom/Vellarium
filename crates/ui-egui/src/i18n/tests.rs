@@ -34,7 +34,7 @@ fn frame(ctx: &egui::Context, app: &mut crate::WordApp) {
     ctx.run_ui(egui::RawInput::default(), |ui| app.logic(ui.ctx())).drop_without_applying_deltas();
 }
 
-/// WordCraft's own rules over the system's locale tags: Portuguese other than Brazil's stays
+/// Vellum's own rules over the system's locale tags: Portuguese other than Brazil's stays
 /// English, and the first supported tag of the user's list wins. Matching a tag to a locale is
 /// craft-i18n's.
 #[test]
@@ -200,7 +200,7 @@ fn a_system_locale_and_a_saved_preference_pick_the_language_and_leave_the_docume
     }
 }
 
-/// The interface language names the language of new documents where WordCraft can proof it, and
+/// The interface language names the language of new documents where Vellum can proof it, and
 /// what was written already keeps its own.
 #[test]
 fn the_interface_language_sets_the_language_of_new_documents() {
@@ -212,7 +212,7 @@ fn the_interface_language_sets_the_language_of_new_documents() {
     for (pref, editing, name) in rows {
         let mut app = new_app(wordcraft_doc::Document::new());
         frame(&ctx, &mut app);
-        assert_eq!(app.session.editing_lang, None, "English interface: WordCraft's default, US English");
+        assert_eq!(app.session.editing_lang, None, "English interface: Vellum's default, US English");
         assert_eq!(app.session.doc.styles.default_chr.lang.as_deref(), Some("en-US"));
         app.run("ui.language", serde_json::json!({"value": pref})).unwrap();
         frame(&ctx, &mut app);
@@ -335,7 +335,7 @@ fn spooled_print_receipt_is_translated() {
     assert_eq!(feedback(&receipt(), str::to_owned), "Print job submitted: spooled 2 sheet(s)");
 }
 
-/// WordCraft offers exactly the languages in `LANGUAGES` when craft-i18n is embedded, and English
+/// Vellum offers exactly the languages in `LANGUAGES` when craft-i18n is embedded, and English
 /// alone when it isn't: a missing catalog never fails, it shows English.
 #[test]
 fn the_languages_offered_are_the_embedded_ones_of_the_list() {
@@ -349,7 +349,7 @@ fn the_languages_offered_are_the_embedded_ones_of_the_list() {
         return;
     }
     let listed: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
-    assert_eq!(all, listed, "every language WordCraft lists has its catalog in craft-i18n");
+    assert_eq!(all, listed, "every language Vellum lists has its catalog in craft-i18n");
     assert!(Lang::from_code("pseudo").is_none(), "the pseudo locale is never a setting");
 }
 
@@ -411,7 +411,7 @@ fn arabic_lookups_keep_typing_order() {
         concat!(
             "\tTable of Contents\tجدول المحتويات\n",
             "\tPaste Special…\tلصق خاص…\n",
-            "\tAbout WordCraft\tحول WordCraft\n",
+            "\tAbout Vellum\tحول Vellum\n",
             "\tPassword:\tكلمة المرور:\n",
             "\tTable of\\nContents\tجدول\\nالمحتويات\n",
             "\tPage {page} of {pages}\tالصفحة {page} من {pages}\n",
@@ -424,7 +424,7 @@ fn arabic_lookups_keep_typing_order() {
     assert!(ar.rtl());
     assert_eq!(tr(ar, "Table of Contents"), "جدول المحتويات");
     assert_eq!(tr(ar, "Paste Special…"), "لصق خاص…");
-    assert_eq!(tr(ar, "About WordCraft"), "حول WordCraft");
+    assert_eq!(tr(ar, "About Vellum"), "حول Vellum");
     assert_eq!(tr(ar, "Password:"), "كلمة المرور:");
     // A two-line ribbon label keeps its two lines.
     assert_eq!(tr(ar, "Table of\nContents"), "جدول\nالمحتويات");

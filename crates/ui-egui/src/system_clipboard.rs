@@ -1324,7 +1324,7 @@ mod tests {
             assert!(!bold_at(&a, 0), "{id}");
         }
 
-        // Also when the restored clipboard reports WordCraft ownership: `privateClipboard` must be
+        // Also when the restored clipboard reports Vellum ownership: `privateClipboard` must be
         // false and `text` must not be overwritten with `session.clipboard_text`.
         let mut a2 = app_holding(&[]);
         a2.run("document.setText", json!({"text": "own copy"})).unwrap();
