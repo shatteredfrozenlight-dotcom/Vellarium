@@ -42,7 +42,6 @@ fn gate(app: &WordApp, id: &str) -> (bool, Option<&'static str>) {
             let reason = app.session.why_disabled(id);
             (reason.is_none(), reason)
         }
-        None if id.starts_with("ui.zotero.") => (app.zotero.busy.is_none() && !cfg!(target_arch = "wasm32"), None),
         None if id == "ui.linkTextBox" => (command_enabled(app, "shape.link"), None),
         None if id == "ui.crop" => (crate::crop::can_toggle(app), None),
         None => (id.starts_with("ui."), None),
@@ -59,13 +58,6 @@ pub(crate) fn command_enabled(app: &WordApp, id: &str) -> bool {
 const GATED_UI_COMMANDS: &[(&str, &str)] = &[
     ("ui.crop", "Crop"),
     ("ui.linkTextBox", "Link Text Box"),
-    ("ui.citations.provider", "Zotero"),
-    ("ui.zotero.addEditCitation", "Add/Edit Citation"),
-    ("ui.zotero.addNote", "Add Note"),
-    ("ui.zotero.addEditBibliography", "Add/Edit Bibliography"),
-    ("ui.zotero.refresh", "Refresh"),
-    ("ui.zotero.setDocPrefs", "Document Preferences"),
-    ("ui.zotero.removeCodes", "Unlink Citations"),
 ];
 
 /// Word feature catalog entries whose command is not yet registered in `registry`: each gets a

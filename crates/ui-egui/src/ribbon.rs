@@ -57,7 +57,7 @@ pub(crate) use language::{display_name, language_list, language_name, same_langu
 use layout::layout;
 use mailings::mailings;
 use picture::picture_format;
-use references::{references, zotero};
+use references::references;
 use review::{developer, help, review};
 use shape::shape_format;
 use table::{table_design, table_layout};
@@ -237,7 +237,6 @@ fn tab_body(row: &mut RibbonRow<'_>, app: &mut WordApp, tab: &str) {
         "Review" => review(row, app),
         "View" => view(row, app),
         "Developer" => developer(row, app),
-        "Citations" => zotero(row, app),
         "Help" => help(row, app),
         "Table Design" => table_design(row, app),
         "Table Layout" => table_layout(row, app),

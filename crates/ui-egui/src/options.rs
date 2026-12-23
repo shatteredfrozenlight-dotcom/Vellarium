@@ -254,7 +254,6 @@ impl<'a> OptionsModel<'a> {
                 ("general.textSmoothing", Choice(id_of(&prefs.text_smoothing))),
                 ("general.miniToolbar", Bool(ui.mini_toolbar)),
                 ("general.darkPage", Bool(view.dark_mode)),
-                ("general.showCommunity", Bool(ui.show_discord)),
                 ("general.fontDownloadNotice", Bool(ui.font_download_notice)),
                 ("general.startScreen", Bool(ui.start_screen)),
                 ("general.initials", Text(String::new())),
@@ -354,7 +353,6 @@ impl PreferencesModel for OptionsModel<'_> {
                         b("general.miniToolbar", tl!("Show the mini toolbar when text is selected"), app.ui.mini_toolbar),
                         b("general.darkPage", tl!("Dark page (white text on black)"), app.session.view.dark_mode)
                             .help(tl!("Show documents with their colours inverted, like View › Switch Modes. Saving, printing and PDFs are unchanged.")),
-                        b("general.showCommunity", tl!("Show the community button in the title bar"), app.ui.show_discord),
                         b(
                             "general.fontDownloadNotice",
                             tl!("Tell me when a document's missing fonts can be downloaded"),
@@ -652,8 +650,7 @@ impl PreferencesModel for OptionsModel<'_> {
         ));
         let advanced = page_of("advanced", tl!("Advanced"), groups);
 
-        let agents = PageSpec::custom("agents", tl!("Agents"));
-        vec![general, display, proofing, save, language, accessibility, advanced, agents]
+        vec![general, display, proofing, save, language, accessibility, advanced]
     }
 
     fn set(&mut self, key: &str, value: PrefValue) {
@@ -667,7 +664,6 @@ impl PreferencesModel for OptionsModel<'_> {
             ("general.paperColor", Choice(c)) => self.run("view.paperColor", json!({"value": c})),
             ("general.textSmoothing", Choice(c)) => self.run("view.textSmoothing", json!({"value": c})),
             ("general.miniToolbar", Bool(v)) => self.app.ui.mini_toolbar = v,
-            ("general.showCommunity", Bool(v)) => self.app.ui.show_discord = v,
             ("general.fontDownloadNotice", Bool(v)) => self.app.ui.font_download_notice = v,
             ("general.darkPage", Bool(v)) => self.run("view.darkMode", json!({"value": v})),
             ("general.startScreen", Bool(v)) => self.run("ui.startScreen", json!({"value": v})),
@@ -786,21 +782,8 @@ impl PreferencesModel for OptionsModel<'_> {
         }
     }
 
-    fn custom_page(&mut self, ui: &mut Ui, page: &str) -> bool {
-        if page != "agents" {
-            return false;
-        }
-        // Without the suite's AI-MCP flag, Let AI agents use this window and where the link stands;
-        // then the framework's Agents page, as in every Craft app (with the flag also the
-        // launcher's switch, the agent folders and the closed-app choice).
-        #[cfg(not(target_arch = "wasm32"))]
-        return crate::agents::page(self.app, ui);
-        #[cfg(target_arch = "wasm32")]
-        {
-            Text::new(tl!("Every command is available to scripts and AI agents: run `wordcraft-cli mcp` for an MCP server, or start the app with `--control <port>` for the JSON control channel."))
-                .show(ui);
-            false
-        }
+    fn custom_page(&mut self, _ui: &mut Ui, _page: &str) -> bool {
+        false
     }
 
     fn reset_page(&mut self, page: &str) {

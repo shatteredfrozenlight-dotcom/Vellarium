@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
-exclude = ["crates/mcp", "crates/zotero", "apps/wordcraft-cli", "apps/wordcraft-web"]
-default-members = ["crates/*", "apps/wordcraft", "apps/wordcraft-cli", "xtask"]
+exclude = ["crates/mcp", "crates/zotero", "apps/wordcraft-cli", "apps/wordcraft-web", "vendor"]
+default-members = ["apps/wordcraft"]
 
 [workspace.metadata.cl]
 # Port build loop (craft-ui-port-kit): every member but xtask, so the baseline covers the
@@ -180,6 +180,10 @@ debug = 0
 # Required by craft-pdf: the backend rejects writers that failed during unwinding.
 # The framework's patches, which Cargo does not carry over to dependents: its vendored crates from craft-libs,
 # and the egui and winit forks it builds with.
+# Offline build: the font store without its HTTP client (vendor/craft-font-store).
+[patch."https://github.com/storytold/craft-libs"]
+craft-font-store = { path = "vendor/craft-font-store" }
+
 [patch.crates-io]
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }
 hayro = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }

@@ -44,7 +44,8 @@ pub(super) fn is_generated_bookmark_link(link: &str) -> bool {
 }
 
 /// Ctrl/⌘+click on `link` (in the text or on a picture): a place in this document takes the caret
-/// to its bookmark; a web or email address opens in the browser; any other is not followed.
+/// to its bookmark; a web or email address is copied to the clipboard (this build opens no
+/// browser); any other is not followed.
 pub(crate) fn follow_link(app: &mut WordApp, link: String) {
     if let Some(name) = link.strip_prefix('#') {
         // The caret goes to the bookmark's start, as in Word (Go To selects its text).

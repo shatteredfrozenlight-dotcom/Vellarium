@@ -76,8 +76,7 @@ impl WordApp {
     }
 }
 
-/// The web build has no agent link: nothing is confined.
-#[cfg(target_arch = "wasm32")]
+/// This build has no agent link: nothing is confined.
 impl WordApp {
     pub(crate) fn agent_roots(&self) -> Option<std::sync::Arc<wordcraft_engine::file_access::AutomationRoots>> {
         None

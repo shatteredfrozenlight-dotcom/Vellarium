@@ -5,17 +5,7 @@
 //! the menus, ribbon, shortcuts, control channel and MCP all reach the same behaviour.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-/// WordCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.wordcraft.png")),
-    accent: Some([0x3f, 0x5f, 0xe0]),
-    ..craft::update::suite::WORDCRAFT
-};
-
-/// WordCraft as the host and the theme pins know it. [`UPDATE_APP`] stays beside it: the updater
-/// takes that type, which carries the icon and accent this one has no place for.
+/// WordCraft as the host and the theme pins know it.
 pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "wordcraft", name: "WordCraft", version: env!("CARGO_PKG_VERSION") };
 
 /// An English UI string in the current interface language ([`i18n::t`]).
@@ -85,7 +75,6 @@ pub mod window_geometry;
 mod window_ui;
 mod windows;
 pub mod wordart_menus;
-pub mod zotero;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -105,8 +94,6 @@ pub use dialogs::dialogs_ribbon;
 pub use dialogs::dialogs_smart_art;
 pub use file_dialogs::open_filters;
 
-#[cfg(not(target_arch = "wasm32"))]
-pub mod agents;
 mod announce;
 mod app;
 mod services;
@@ -487,7 +474,6 @@ pub struct WordApp {
     /// owns the flag while it draws; the app reads it back after each pass.
     pub(crate) ribbon_dropped: bool,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    pub(crate) updates_rt: updates_ui::Runtime,
     /// The documents (by id) the missing-fonts download box has been considered for
     /// ([`font_download::tick`]), in every window.
     pub(crate) font_notice_seen: Vec<u64>,
@@ -501,10 +487,6 @@ pub struct WordApp {
     /// not republished every frame. Per window, as each window has its own caret: one shared
     /// record would be replaced by another window's pass and publish again.
     pub(crate) shared_selection: Option<system_clipboard::SharedSelection>,
-    /// Agents in the open window: the agent link, the launcher's switch and the folders agent
-    /// requests are confined to ([`agents`]); `None` in a window without them (tests, the web).
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) agents: Option<agents::Agents>,
     /// The agent's folders while this pass plays input an agent sent ([`WordApp::logic`]); the
     /// commands its keys fired run inside them at the next `frame_input`.
     pub(crate) pass_roots: Option<std::sync::Arc<wordcraft_engine::file_access::AutomationRoots>>,
@@ -556,8 +538,6 @@ pub struct WordApp {
     pub smart_art_item: Option<usize>,
     /// The tab shown before Outline view brought up the Outlining tab (restored when it closes).
     pub(crate) outline_prev_tab: Option<String>,
-    /// Zotero commands in flight (`ui.zotero.*`).
-    pub zotero: zotero::ZoteroLink,
     /// The egui context, once the first frame has run (background work wakes the UI with it).
     pub(crate) ctx: Option<egui::Context>,
     /// Whether the current command was entered by an input method's own transaction. The engine

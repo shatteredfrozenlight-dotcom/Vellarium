@@ -15,7 +15,6 @@
 
 use craft_ssip::{Lines, final_code, message_data};
 use std::io::{ErrorKind, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -26,12 +25,8 @@ const POLL: Duration = Duration::from_millis(30);
 const REPLY_TIMEOUT: Duration = if cfg!(test) { Duration::from_secs(1) } else { Duration::from_secs(5) };
 /// Most bytes of one sentence sent as message data: [`super::MAX_UTTERANCE`] chars of up to 4 bytes each.
 const MAX_MESSAGE_BYTES: usize = 4 * super::MAX_UTTERANCE;
-/// Speech Dispatcher's TCP port when `SPEECHD_ADDRESS` names none.
-const DEFAULT_PORT: u16 = 6560;
 /// How long a freshly started server gets to open its socket (it loads its speech modules first).
 const START_WAIT: Duration = Duration::from_secs(5);
-/// Longest wait for a TCP connection to one address.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(1);
 /// The end of a sentence is awaited this long after it began, plus [`SENTENCE_PER_CHAR`] for each
 /// character: far more than the slowest reading takes, so only a stuck server reaches it.
 const SENTENCE_BASE: Duration = if cfg!(test) { Duration::from_secs(1) } else { Duration::from_secs(30) };
@@ -72,15 +67,13 @@ pub(super) enum Outcome {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Address {
     Unix(PathBuf),
-    /// Host and port.
-    Inet(String, u16),
 }
 
 /// The server's address, found the way Speech Dispatcher's own client library finds it:
-/// `SPEECHD_ADDRESS` when set (`unix_socket[:path]`, `inet_socket[:host[:port]]`), else the socket
+/// `SPEECHD_ADDRESS` when set (`unix_socket[:path]` only), else the socket
 /// `speech-dispatcher/speechd.sock` in the runtime folder, else in the cache folder
-/// (`XDG_CACHE_HOME`, else `~/.cache`). `None` for an address method it doesn't know, a port that
-/// isn't a number, or no folder to look in.
+/// (`XDG_CACHE_HOME`, else `~/.cache`). `None` for any other address method (this build has no
+/// TCP) or no folder to look in.
 pub(super) fn address(spec: Option<&str>, runtime_dir: Option<PathBuf>, cache_home: Option<PathBuf>, home: Option<PathBuf>) -> Option<Address> {
     let default_socket = || {
         let set = |p: Option<PathBuf>| p.filter(|p| !p.as_os_str().is_empty());
@@ -93,32 +86,21 @@ pub(super) fn address(spec: Option<&str>, runtime_dir: Option<PathBuf>, cache_ho
     let (method, rest) = spec.split_once(':').unwrap_or((spec, ""));
     match method {
         "unix_socket" => Some(Address::Unix(if rest.is_empty() { default_socket()? } else { PathBuf::from(rest) })),
-        "inet_socket" => {
-            let mut p = rest.split(':');
-            let host = p.next().filter(|h| !h.is_empty()).unwrap_or("127.0.0.1");
-            let port = p.next().filter(|p| !p.is_empty()).map_or(Some(DEFAULT_PORT), |p| p.parse().ok())?;
-            Some(Address::Inet(host.to_string(), port))
-        }
+        // `inet_socket` is refused: it would send the document's text over TCP, unencrypted, to
+        // whatever host the variable names.
         _ => None,
     }
-}
-
-/// Is `host` this machine (the only place a server may be started)?
-fn is_local(host: &str) -> bool {
-    host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 /// A connection to Speech Dispatcher.
 pub(super) enum Stream {
     Unix(UnixStream),
-    Tcp(TcpStream),
 }
 
 impl Stream {
     fn try_clone(&self) -> std::io::Result<Stream> {
         Ok(match self {
             Stream::Unix(s) => Stream::Unix(s.try_clone()?),
-            Stream::Tcp(s) => Stream::Tcp(s.try_clone()?),
         })
     }
 
@@ -130,10 +112,6 @@ impl Stream {
                 s.set_read_timeout(Some(POLL))?;
                 s.set_write_timeout(Some(REPLY_TIMEOUT))
             }
-            Stream::Tcp(s) => {
-                s.set_read_timeout(Some(POLL))?;
-                s.set_write_timeout(Some(REPLY_TIMEOUT))
-            }
         }
     }
 }
@@ -142,7 +120,6 @@ impl Read for Stream {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         match self {
             Stream::Unix(s) => s.read(buf),
-            Stream::Tcp(s) => s.read(buf),
         }
     }
 }
@@ -151,34 +128,19 @@ impl Write for Stream {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         match self {
             Stream::Unix(s) => s.write(buf),
-            Stream::Tcp(s) => s.write(buf),
         }
     }
     fn flush(&mut self) -> std::io::Result<()> {
         match self {
             Stream::Unix(s) => s.flush(),
-            Stream::Tcp(s) => s.flush(),
         }
     }
 }
 
-/// Connect to `address`; between the addresses a host name resolves to, give up once `changed()`.
-fn open(address: &Address, changed: &dyn Fn() -> bool) -> std::io::Result<Stream> {
+/// Connect to `address`.
+fn open(address: &Address) -> std::io::Result<Stream> {
     match address {
         Address::Unix(path) => UnixStream::connect(path).map(Stream::Unix),
-        Address::Inet(host, port) => {
-            let mut last = std::io::Error::from(ErrorKind::NotFound);
-            for a in (host.as_str(), *port).to_socket_addrs()? {
-                if changed() {
-                    return Err(moved_on());
-                }
-                match TcpStream::connect_timeout(&a, CONNECT_TIMEOUT) {
-                    Ok(s) => return Ok(Stream::Tcp(s)),
-                    Err(e) => last = e,
-                }
-            }
-            Err(last)
-        }
     }
 }
 
@@ -194,14 +156,14 @@ pub(super) enum Connection {
 }
 
 /// Connect to the user's Speech Dispatcher, starting it once if it isn't running (as `spd-say`
-/// does), unless the address is another machine's.
+/// does).
 pub(super) fn connect(changed: &dyn Fn() -> bool) -> Connection {
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
     let spec = std::env::var("SPEECHD_ADDRESS").ok().filter(|s| !s.trim().is_empty());
     let Some(address) = address(spec.as_deref(), env("XDG_RUNTIME_DIR"), env("XDG_CACHE_HOME"), env("HOME")) else {
         return if spec.is_some() { Connection::Unreachable("SPEECHD_ADDRESS isn't an address it understands".into()) } else { Connection::Missing };
     };
-    match open(&address, changed) {
+    match open(&address) {
         Ok(s) => return Connection::Open(s),
         Err(e) if e.kind() == ErrorKind::Interrupted => return Connection::Interrupted,
         Err(_) => {}
@@ -214,10 +176,6 @@ pub(super) fn connect(changed: &dyn Fn() -> bool) -> Connection {
         (Address::Unix(path), true) => {
             start.args(["--communication-method", "unix_socket", "--socket-path"]).arg(path);
         }
-        (Address::Inet(host, port), true) if is_local(host) => {
-            start.args(["--communication-method", "inet_socket", "--port", &port.to_string()]);
-        }
-        (Address::Inet(..), true) => return Connection::Unreachable("nothing answers at SPEECHD_ADDRESS".into()),
     }
     // `--spawn` exits once it has forked the server; the wait for it is still bounded and gives way
     // to Stop, so a start that hangs can't keep the reading thread (and Read Aloud with it) busy.
@@ -231,7 +189,7 @@ pub(super) fn connect(changed: &dyn Fn() -> bool) -> Connection {
         Started::Failed(e) => return Connection::Unreachable(format!("it couldn't be started: {e}")),
         Started::Interrupted => return Connection::Interrupted,
         Started::TimedOut => {
-            return open(&address, changed).map_or_else(|_| Connection::Unreachable("starting it didn't finish in time".into()), Connection::Open);
+            return open(&address).map_or_else(|_| Connection::Unreachable("starting it didn't finish in time".into()), Connection::Open);
         }
     }
     // The server opens its socket a moment after it starts.
@@ -239,7 +197,7 @@ pub(super) fn connect(changed: &dyn Fn() -> bool) -> Connection {
         if changed() {
             return Connection::Interrupted;
         }
-        if let Ok(s) = open(&address, changed) {
+        if let Ok(s) = open(&address) {
             return Connection::Open(s);
         }
         if Instant::now() >= until {
@@ -479,16 +437,12 @@ mod tests {
         // Without a runtime folder: the cache folder, `XDG_CACHE_HOME` first.
         assert_eq!(address(Some(" "), None, None, Some("/home/u".into())), unix("/home/u/.cache/speech-dispatcher/speechd.sock"));
         assert_eq!(address(None, Some("".into()), Some("/c".into()), Some("/home/u".into())), unix("/c/speech-dispatcher/speechd.sock"));
-        // A TCP address, with the default host and port filled in.
-        assert_eq!(address(Some("inet_socket:localhost:6561"), run(), None, None), Some(Address::Inet("localhost".into(), 6561)));
-        assert_eq!(address(Some("inet_socket"), None, None, None), Some(Address::Inet("127.0.0.1".into(), DEFAULT_PORT)));
-        assert_eq!(address(Some("inet_socket:host"), None, None, None), Some(Address::Inet("host".into(), DEFAULT_PORT)));
-        assert_eq!(address(Some("inet_socket:host:port"), None, None, None), None);
-        assert_eq!(address(Some("inet_socket:host:99999"), None, None, None), None);
+        // TCP is refused, this computer included: no document text goes to an IP address.
+        for tcp in ["inet_socket", "inet_socket:localhost:6561", "inet_socket:host"] {
+            assert_eq!(address(Some(tcp), run(), None, None), None);
+        }
         assert_eq!(address(Some("carrier_pigeon:x"), run(), None, None), None);
         assert_eq!(address(None, None, None, None), None);
-        assert!(is_local("localhost") && is_local("127.0.0.1") && is_local("::1"));
-        assert!(!is_local("example.org") && !is_local("192.0.2.1"));
     }
 
     #[test]

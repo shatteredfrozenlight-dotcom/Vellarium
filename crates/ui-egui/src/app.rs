@@ -3,7 +3,7 @@ use super::state::{AutoSaveBlock, PromptSave, keeps_everything};
 use super::{
     DEFAULT_TAB, MAX_DICTIONARY, MAX_RECENT, SaveInFlight, Session, Status, Value, WordApp, applied_font, canvas, chrome, crop, dialogs, documents,
     file_dialogs, i18n, json, panes, printing, push_recent_font, read_aloud, recent_fonts_from, ribbon, system_clipboard, table_pen, theme,
-    updates_ui, window_ui, windows, zotero,
+    window_ui, windows,
 };
 use craft::platform::clock::monotonic_ms;
 use craft::theme::ComponentSet;
@@ -20,7 +20,7 @@ pub(crate) use files::Closing;
 #[cfg(test)]
 pub(crate) use files::suggested_stem;
 pub(crate) mod fonts;
-mod frame;
+pub(crate) mod frame;
 mod input;
 mod pictures;
 mod prefs;
@@ -122,13 +122,10 @@ impl WordApp {
             pending_print_properties: None,
             print_feedback_seen: None,
             print_gen: 0,
-            updates_rt: updates_ui::Runtime::default(),
             font_notice_seen: Vec::new(),
             font_notices: false,
             packs_rt: Default::default(),
             control: None,
-            #[cfg(not(target_arch = "wasm32"))]
-            agents: None,
             pass_roots: None,
             capture_token: 0,
             native_scale: 1.0,
@@ -140,7 +137,6 @@ impl WordApp {
             quit_requested: false,
             quit_recheck: false,
             autosave: true,
-            zotero: zotero::ZoteroLink::default(),
             ctx: None,
             ime_origin: false,
             user_origin: false,
@@ -365,7 +361,6 @@ impl WordApp {
             theme::set_dark_text_curve(ctx);
             self.ctx = Some(ctx.clone());
         }
-        updates_ui::tick(self, ctx);
         crate::language_packs::tick(self);
         // PDFs and prints show a page reference or a REF to a missing bookmark in the
         // interface's language, as Word prints them in its own.
@@ -405,8 +400,6 @@ impl WordApp {
             self.chrome.search = false;
         }
         self.pump_close_prompt();
-        #[cfg(not(target_arch = "wasm32"))]
-        self.sync_agents(ctx);
         self.control_logic(ctx);
         self.watch_fonts(ctx);
         // A script, an agent or a later result may have made another document the active one.
@@ -445,7 +438,6 @@ impl WordApp {
                 self.print_feedback();
             }
         }
-        zotero::poll(self, ctx);
         read_aloud::poll(self, ctx);
         self.clear_stale_change_picture();
         let _ = self.poll_file_dialog();

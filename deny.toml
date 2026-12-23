@@ -1,0 +1,77 @@
+# cargo-deny policy for Scriptorium.   Run: `cargo deny check`
+#
+# Verified against the real WordCraft workspace (cargo-deny 0.22). On the UNMODIFIED fork, expect:
+#   licenses  ok
+#   sources   ok
+#   bans      FAILED  — by design: ureq/rustls/craft-update/craft-ai-agents are the
+#                       network + agent code Phase 1 removes. When bans passes, Phase 1 is done.
+#   advisories FAILED — real: zip 3.0.0 and serde_json 1.0.154 advisories until they're bumped.
+# Don't add bans or advisories to an ignore list to make CI green; fix the cause.
+
+[graph]
+# Check what actually ships. Without this, cargo-deny also walks the wasm32 web build and Windows
+# targets (e.g. tokio arrives only via wasm-bindgen-futures on wasm32), which isn't Scriptorium.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+# Fail on unmaintained crates you depend on directly; transitive ones (e.g. paste, zbus) are
+# reported by `cargo audit` in CI but have no fix available upstream.
+unmaintained = "workspace"
+ignore = [
+    # Every entry needs a written justification and an issue number, e.g.:
+    # { id = "RUSTSEC-0000-0000", reason = "not reachable: <why>. Tracked in #NN" },
+]
+
+[licenses]
+version = 2
+# Clean-room policy (AGENTS.md): no GPL / LGPL / AGPL can enter via a dependency — anything not
+# listed is rejected. Note MPL-2.0 is *weak, file-level* copyleft: using an MPL crate unmodified is
+# fine; modifying its files obliges sharing those files. Remove it if you want strictly permissive.
+allow = [
+    "MIT", "MIT-0", "MIT-Modern-Variant",
+    "Apache-2.0", "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "BSL-1.0", "IJG",
+    "Unicode-3.0", "CC0-1.0", "MPL-2.0",
+    # Font licenses, for the bundled fonts' own files:
+    "OFL-1.1", "Ubuntu-font-1.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Workspace crates depend on each other by path with no version; that's not a wildcard risk.
+allow-wildcard-paths = true
+deny = [
+    # HTTP / TLS / async runtimes: Scriptorium is offline by construction.
+    { name = "ureq",          reason = "HTTP client; pulled in by craft-update and the upstream craft-font-store" },
+    { name = "rustls",        reason = "TLS stack; only present for the HTTP client" },
+    { name = "reqwest",       reason = "HTTP client" },
+    { name = "hyper",         reason = "HTTP stack" },
+    { name = "tokio",         reason = "async runtime for networking" },
+    { name = "tungstenite",   reason = "WebSocket" },
+    { name = "openssl",       reason = "TLS" },
+    # Framework crates that carry network or agent-link code (see BOOTSTRAP.md Phase 1):
+    { name = "craft-update",     reason = "downloads and self-installs updates (ureq)" },
+    # craft-font-store is allowed: vendor/craft-font-store is the offline copy, without its HTTP client.
+    # If the upstream one ever came back it would bring ureq, which is banned above.
+    { name = "craft-ai-agents",  reason = "AI-agent connection discovery (control-agents)" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# The pinned storytold forks the Linux build uses. craft-ai-integrations is deliberately absent:
+# it should leave the graph with Phase 1, and its presence will flag here too.
+allow-git = [
+    "https://github.com/storytold/craft-libs",
+    "https://github.com/storytold/egui.git",
+    "https://github.com/storytold/harfbuzz.git",
+    "https://github.com/storytold/winit.git",
+    "https://github.com/storytold/winprint.rs",   # Windows printing fork; listed so the lockfile resolves
+]

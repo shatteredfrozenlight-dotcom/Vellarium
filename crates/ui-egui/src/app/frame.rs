@@ -1,4 +1,4 @@
-use super::{Status, WordApp, canvas, chrome, documents, panes, read_aloud, ribbon, updates_ui, zotero};
+use super::{Status, WordApp, canvas, chrome, documents, panes, read_aloud, ribbon};
 use craft::platform::clock::monotonic_ms;
 use craft::theme::variant::Tone;
 use craft::ui::bars::StatusMessage;
@@ -207,9 +207,6 @@ impl WordApp {
         let window = self.windows.shown();
         let moved = |app: &WordApp| app.windows.shown() != window;
         crate::font_download::tick(self);
-        zotero::show_question(self);
-        // PLAN: assumed `updates_ui::run(app: &mut WordApp)` (shell-w13, sh.A20) opens the updater's dialogs on the host.
-        updates_ui::run(self);
         crate::dialogs::host::prepare(self);
         let had_dialogs = !self.dialog_host.is_empty();
         self.dialog_host.run(ui);
@@ -226,39 +223,15 @@ impl WordApp {
         }
         self.refocus_after_chrome_click(ctx, regions);
         if let Some(url) = self.canvas.open_url.take() {
-            open_in_new_tab(ctx, url);
+            hand_off_link(self, ctx, url);
         }
     }
 }
 
-/// Window features for a followed link on the web: the new page gets no `window.opener` back to
-/// WordCraft's tab and no referrer (#3733).
-#[cfg(any(target_arch = "wasm32", test))]
-const NEW_TAB_FEATURES: &str = "noopener,noreferrer";
-
-/// Open a followed link in a new tab. On the web, eframe's `open_url` calls `window.open` without
-/// `noopener`, so a page the document links to could navigate WordCraft's tab (#3733); the
-/// desktop opens the system browser, which has no opener.
-fn open_in_new_tab(ctx: &egui::Context, url: String) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = ctx;
-        let window = js_sys::global();
-        if let Ok(open) = js_sys::Reflect::get(&window, &"open".into()) {
-            // A failed or blocked open is ignored, as eframe ignores it.
-            let _ = js_sys::Function::from(open).call3(&window, &url.into(), &"_blank".into(), &NEW_TAB_FEATURES.into());
-        }
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    ctx.open_url(egui::OpenUrl::new_tab(url));
+/// This build opens no browser (eframe's `links` feature is off): a followed link is copied to the
+/// clipboard instead, and the status bar says so, so the person decides where it goes.
+pub(crate) fn hand_off_link(app: &mut WordApp, ctx: &egui::Context, url: String) {
+    ctx.copy_text(url);
+    app.status(tl!("Link copied. This app never opens a web browser: paste the link into one yourself if you trust it."));
 }
 
-#[cfg(test)]
-mod tests {
-    /// #3733: a followed link opens with no opener and no referrer.
-    #[test]
-    fn new_tab_features_cut_the_opener_and_referrer() {
-        let features: Vec<&str> = super::NEW_TAB_FEATURES.split(',').collect();
-        assert!(features.contains(&"noopener") && features.contains(&"noreferrer"), "{features:?}");
-    }
-}

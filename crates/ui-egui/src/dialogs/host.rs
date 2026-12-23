@@ -140,7 +140,7 @@ pub(crate) fn open_about(app: &mut WordApp, tab: AboutTab) -> Option<DialogId> {
 
 fn about_settle(app: &mut WordApp, ctx: &Context, id: DialogId) -> Settle {
     if let Some(url) = app.dialog_host.get_mut_by_id::<HostedAbout>(id).and_then(HostedAbout::take_link) {
-        ctx.open_url(egui::OpenUrl::new_tab(url));
+        crate::app::frame::hand_off_link(app, ctx, url);
     }
     if app.dialog_host.take_by_id::<HostedAbout>(id).is_some() { Settle::Done } else { Settle::Keep }
 }

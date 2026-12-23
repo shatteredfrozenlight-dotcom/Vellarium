@@ -17,7 +17,6 @@ mod appimage_env;
 #[cfg(test)]
 mod build_channel;
 mod build_flavor;
-mod control_server;
 mod default_apps;
 mod launch_profile;
 #[cfg(any(target_os = "macos", test))]
@@ -34,7 +33,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use craft::automation::args::{ControlOptions, EnvNames, FlagNames, Source, control_port};
-use craft::automation::control::ControlChannel;
 use craft::dialogs::service::{FilePanels, FileService};
 use craft::host::target::{Backend, ShellInfo};
 use craft::host::{Host, Wake};
@@ -71,8 +69,6 @@ struct App {
     settings: SharedSettings<Prefs>,
     /// The print spool, a handle on the one in the app's services: jobs being sent finish first.
     spool: Spool,
-    /// The token file `--control` wrote, removed at exit; its server runs in the agent link.
-    control: Option<control_server::TokenFile>,
     /// The app binary's last step as the app leaves, run once at the end of `finish` (a Nightly
     /// quit ends the process inside AppKit's terminate, after eframe's `on_exit`).
     exit: Option<Box<dyn FnOnce()>>,
@@ -164,12 +160,6 @@ impl App {
         self.app.session.finish_recovery();
         if let Err(e) = self.settings.lock().flush() {
             log::warn!("preferences: {e}");
-        }
-        if let Some(file) = self.control.take() {
-            file.remove();
-        }
-        if !launch_profile::current().is_nightly() {
-            self.app.start_pending_update();
         }
         if let Some(exit) = self.exit.take() {
             exit();
@@ -435,16 +425,10 @@ const USAGE: &str = "\
 wordcraft — the WordCraft desktop app
 
 USAGE:
-  wordcraft [--sample] [--control PORT] [--control-token TOKEN | --control-token-file PATH] [FILE…]
+  wordcraft [--sample] [FILE…]
 
 OPTIONS:
   --sample                     open the sample document
-  --control PORT               start the localhost control server on PORT, for agents and scripts
-                               (or set WORDCRAFT_CONTROL_PORT); see docs/control-protocol.md
-  --control-token TOKEN        the 64 hex digits clients authenticate with
-                               (or set WORDCRAFT_CONTROL_TOKEN); without one a token is generated
-  --control-token-file PATH    read the token from a file instead
-                               (or set WORDCRAFT_CONTROL_TOKEN_FILE)
   --version                    print the version
   -h, --help                   print this help
 ";
@@ -680,23 +664,9 @@ fn main() -> eframe::Result {
         std::process::exit(code);
     }
     let Some(arguments) = prepare_launch() else { return Ok(()) };
-    // Windows: the update helper is a copy of this program started with `--finish-update`.
-    // A Nightly never updates itself: the Launcher owns its updates.
-    #[cfg(windows)]
-    if !launch_profile::current().is_nightly()
-        && let Some(result) = craft::update::self_update::finish(&wordcraft_ui_egui::UPDATE_APP, &arguments)
-    {
-        std::process::exit(i32::from(result.is_err()));
-    }
     // Linux: before anything reads another program's AppImage variables, or a thread starts (#5653).
     #[cfg(target_os = "linux")]
     let start_over_failed = appimage_env::drop_inherited();
-    // Still carrying them, this process must never update itself: the update would replace the
-    // other program's file.
-    #[cfg(target_os = "linux")]
-    let updates_unsafe = start_over_failed.is_some();
-    #[cfg(not(target_os = "linux"))]
-    let updates_unsafe = false;
     // Before any thread or logger starts: re-exec on Linux glibc with MALLOC_TRIM_THRESHOLD_
     // fixed so large freed document/render buffers return to the OS.
     wordcraft_engine::malloc_tuning::apply();
@@ -790,10 +760,9 @@ fn main() -> eframe::Result {
         complain(format_args!("--control needs a port number from 1 to 65535, got \"0\""));
         std::process::exit(2);
     }
-    // Nightly runs the Launcher's documents only: no control server, token file or automation
-    // switch, and none inherited from a stable launch's environment.
-    if launch_profile::current().is_nightly() && (control.port.is_some() || control.token.is_some() || control.token_file.is_some()) {
-        complain(format_args!("a WordCraft Nightly window does not start a control server; open documents through ArtCraft Launcher"));
+    // This build has no control server: nothing listens on a port, whatever the launch asks for.
+    if control.port.is_some() || control.token.is_some() || control.token_file.is_some() {
+        complain(format_args!("this build has no control server; start it without --control"));
         std::process::exit(2);
     }
     let nightly = launch_profile::current().is_nightly();
@@ -988,16 +957,6 @@ fn main() -> eframe::Result {
         if std::env::var("WORDCRAFT_FILE_DIALOG").is_ok_and(|v| v.trim().eq_ignore_ascii_case("builtin")) {
             app = app.with_fallback_chooser(true);
         }
-        if nightly {
-            // The Launcher installs Nightly; Help › Check for Updates says so instead.
-            app.use_launcher_updates();
-        } else {
-            app.set_startup_update_check(true);
-            // After the preferences, so the reason it gives is in the interface language.
-            if updates_unsafe {
-                app.disable_self_update();
-            }
-        }
         // Language packs from the suite's font store; an Install click is the person's own.
         // Nightly keeps its own store in the profile, so a pack installed there is not a
         // change to the stable apps' shared fonts.
@@ -1022,43 +981,6 @@ fn main() -> eframe::Result {
             if let Err(e) = app.session.enable_recovery(dir.join("recovery"), Arc::new(move || ctx.request_repaint())) {
                 log::warn!("local recovery unavailable: {e}");
             }
-        }
-        // Agents in the open window: while the person lets them in (File › Options › Agents › Let
-        // AI agents use this window; with the suite's AI-MCP flag, the ArtCraft Launcher's switch),
-        // the agent link serves them and publishes where, so `wordcraft-cli mcp` finds the window.
-        // `--control` runs its own server for the whole run instead. Allow Agent Control off
-        // refuses both. A Nightly window serves none.
-        let mut control_server = None;
-        if !nightly {
-            let settings_dir = wordcraft_control_key::settings_dir();
-            // A file a crashed launch left behind names a port nothing serves; before this
-            // launch's own listener, so it doesn't keep it.
-            if let Some(dir) = &settings_dir {
-                craft::automation::agents::remove_stale_connection(dir);
-            }
-            let allow = settings.lock().get().integrations.agents.allow_agent_control;
-            let launched = match control.port {
-                Some(port) if !allow => {
-                    complain(format_args!("File › Options › Agents › Allow Agent Control is off: not listening on port {port}"));
-                    None
-                }
-                Some(port) => control_server::start(&control, port, WindowHost::of(&ctx), settings_dir.as_deref()),
-                None => None,
-            };
-            let link = match launched {
-                Some((rx, started)) => {
-                    app = app.with_control(ControlChannel::new(rx));
-                    let (listening, token_file) = started.split();
-                    control_server = Some(token_file);
-                    craft::automation::agents::AgentLink::from_launch(listening)
-                }
-                None => craft::automation::agents::AgentLink::new(settings_dir, format!("WordCraft {}", env!("CARGO_PKG_VERSION"))),
-            };
-            let switch = craft::automation::agents::AgentSwitch::watch(wordcraft_ui_egui::agents::LAUNCHER_APP_ID, {
-                let ctx = ctx.clone();
-                move || ctx.request_repaint()
-            });
-            app = app.with_agents(wordcraft_ui_egui::agents::Agents::new(link, switch));
         }
         // Nothing to open (no files, no sample, no control channel driving the editor): start
         // on File › Home, as Word does (#766), unless the Start screen option is off. Files
@@ -1100,7 +1022,6 @@ fn main() -> eframe::Result {
             drops,
             settings,
             spool,
-            control: control_server,
             exit: Some(Box::new(move || {
                 nightly_session::finish_once(&session_for_exit, noticed_for_exit.load(std::sync::atomic::Ordering::Relaxed));
             })),
@@ -1322,7 +1243,6 @@ mod smoke {
                     drops,
                     settings,
                     spool,
-                    control: None,
                     exit: None,
                 },
                 frames,

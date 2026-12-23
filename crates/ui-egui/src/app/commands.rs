@@ -6,7 +6,7 @@ use craft::quit::{CloseAnswer, CloseScope};
 use super::command_board::command_enabled;
 use super::{
     MAX_RECENT, SaveInFlight, Value, WordApp, applied_font, chrome, crop, dialogs, file_dialogs, i18n, json, keeps_everything, panes, printing,
-    push_recent_font, system_clipboard, table_pen, theme, zotero,
+    push_recent_font, system_clipboard, table_pen, theme,
 };
 use crate::{colors, paste_picture};
 
@@ -290,12 +290,6 @@ impl WordApp {
             return r;
         }
         let ctx = self.ctx.clone();
-        if let Some(r) = zotero::command(self, id, &params, ctx.as_ref()) {
-            if let Err(e) = &r {
-                self.status(e.clone());
-            }
-            return r;
-        }
         // Web: saving and exporting become downloads.
         if self.browser_saves() && matches!(id, "file.save" | "file.saveAs" | "file.exportPdf" | "file.exportPng") {
             // Text typed in Markdown Source goes into the document first, as for the engine's own
@@ -1193,10 +1187,6 @@ impl WordApp {
                         .into(),
                 ));
             }
-            "ui.discord" => {
-                self.canvas.open_url = Some("https://discord.gg/artcraft".into());
-                json!({})
-            }
             "ui.caretAnimation" => {
                 // File › Options › Advanced › Animation: `value` true or false turns the caret's
                 // glide and fading blink on or off; no value reads it.
@@ -1216,15 +1206,6 @@ impl WordApp {
                     Some(_) => return Some(Err("`value` must be true or false".into())),
                 }
                 json!({"alignmentGuides": self.ui.alignment_guides})
-            }
-            "ui.citations.provider" => {
-                // Citations › Provider: the citation provider. Zotero is the only one for now, so
-                // choosing it changes nothing (no setting is stored, no undo step); when a second
-                // provider arrives its choice goes in the preferences.
-                match p.get("value").and_then(Value::as_str) {
-                    Some("zotero") => json!({"provider": "zotero"}),
-                    _ => return Some(Err("`value` must be \"zotero\", the only citation provider".into())),
-                }
             }
             "ui.startScreen" => {
                 // File › Options › General › Start-up (#766): `value` true or false turns showing
@@ -1607,10 +1588,8 @@ pub(crate) fn works_without_document(id: &str) -> bool {
             | "ui.printCancel"
             | "ui.fileBrowser"
             | "ui.makeDefaultApp"
-            | "ui.discord"
             | "ui.caretAnimation"
             | "ui.startScreen"
-            | "ui.citations.provider"
             | "ui.recentRemove"
             | "ui.recentClear"
             | "ui.displayServer"
