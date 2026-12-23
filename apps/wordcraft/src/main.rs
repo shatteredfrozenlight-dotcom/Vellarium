@@ -13,6 +13,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 #[cfg(target_os = "linux")]
+mod unlock;
 mod appimage_env;
 #[cfg(test)]
 mod build_channel;
@@ -72,6 +73,8 @@ struct App {
     /// The app binary's last step as the app leaves, run once at the end of `finish` (a Nightly
     /// quit ends the process inside AppKit's terminate, after eframe's `on_exit`).
     exit: Option<Box<dyn FnOnce()>>,
+    /// The unlock screen, shown instead of the app until the vault is open.
+    gate: Option<unlock::Gate>,
 }
 
 impl App {
@@ -86,6 +89,11 @@ impl App {
     /// One frame's logic: what the OS asked, the app, its file dialogs, then the root window's close
     /// path. Without `frame` (a test over no window) the dialogs have no parent window.
     fn logic_pass(&mut self, ctx: &egui::Context, frame: Option<&eframe::Frame>) {
+        if self.gate.is_some() {
+            // Locked: only the window's own close path runs; nothing of the app does.
+            embed::logic(ctx, || self.app.close_decision());
+            return;
+        }
         self.app.logic(ctx);
         #[cfg(target_os = "macos")]
         if let Some(menu) = &mut self.native_menu {
@@ -103,6 +111,15 @@ impl App {
 
     /// One pass of the root window's UI.
     fn ui_pass(&mut self, ui: &mut egui::Ui, frame: Option<&eframe::Frame>) {
+        if let Some(gate) = &mut self.gate {
+            if gate.show(ui, &self.app.ui.glass)
+                && let Some(gate) = self.gate.take()
+            {
+                open_startup_files(&mut self.app, gate.files, gate.other_files);
+                ui.ctx().request_repaint();
+            }
+            return;
+        }
         if let Some(frame) = frame {
             embed::before_ui(ui.ctx(), frame);
             #[cfg(target_os = "linux")]
@@ -161,6 +178,8 @@ impl App {
         if let Err(e) = self.settings.lock().flush() {
             log::warn!("preferences: {e}");
         }
+        // The vault's key is wiped from memory.
+        wordcraft_engine::vault::lock();
         if let Some(exit) = self.exit.take() {
             exit();
         }
@@ -499,6 +518,18 @@ fn without_launch_args(args: Vec<String>) -> Vec<String> {
         kept.push(a);
     }
     kept
+}
+
+/// The documents named at start: a Word template starts a new document based on it (#3433).
+fn open_startup_files(app: &mut WordApp, files: Vec<String>, other_files: Vec<std::path::PathBuf>) {
+    for f in files {
+        if let Err(e) = app.open_from_platform(&f, None) {
+            app.report_open_failure(&f, &e);
+        }
+    }
+    for f in other_files {
+        open_non_unicode(app, &f);
+    }
 }
 
 /// Open a file whose name isn't valid Unicode (#1440). `file.open` takes its path as text, so it
@@ -976,29 +1007,16 @@ fn main() -> eframe::Result {
             app.replace_startup_document(doc);
         }
         // No "missing fonts can be downloaded" box: this build downloads nothing.
-        if prefs::enabled()
-            && let Some(dir) = wordcraft_control_key::settings_dir()
-        {
-            let ctx = ctx.clone();
-            if let Err(e) = app.session.enable_recovery(dir.join("recovery"), Arc::new(move || ctx.request_repaint())) {
-                log::warn!("local recovery unavailable: {e}");
-            }
-        }
+        // No crash-recovery copies: they would be readable files beside the sealed ones. They come
+        // back once they are sealed by the vault too.
         // Nothing to open (no files, no sample, no control channel driving the editor): start
         // on File › Home, as Word does (#766), unless the Start screen option is off. Files
         // the OS hands over later open on top of it and close it.
         if files.is_empty() && other_files.is_empty() && !sample && control.port.is_none() {
             app.start_screen();
         }
-        // A Word template named here starts a new document based on it (#3433).
-        for f in files {
-            if let Err(e) = app.open_from_platform(&f, None) {
-                app.report_open_failure(&f, &e);
-            }
-        }
-        for f in other_files {
-            open_non_unicode(&mut app, &f);
-        }
+        // The files named here wait for the vault: the unlock screen opens them once it is open.
+        let gate = Some(unlock::Gate::new(files, other_files));
         // The personal agent files, the session record and the control token all live in the
         // profile; the app's own services are built with the nightly rule in mind.
         if let Some(warning) = &session_health_warning {
@@ -1024,6 +1042,7 @@ fn main() -> eframe::Result {
             drops,
             settings,
             spool,
+            gate,
             exit: Some(Box::new(move || {
                 nightly_session::finish_once(&session_for_exit, noticed_for_exit.load(std::sync::atomic::Ordering::Relaxed));
             })),
@@ -1245,6 +1264,7 @@ mod smoke {
                     drops,
                     settings,
                     spool,
+                    gate: None,
                     exit: None,
                 },
                 frames,

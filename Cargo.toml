@@ -43,6 +43,8 @@ craft-font-store = { git = "https://github.com/storytold/craft-libs", rev = "823
 craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84", version = "=0.1.0" }
 craft-ssip = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84", version = "=0.1.0" }
 wordcraft-engine = { path = "crates/engine" }
+# The vault: Argon2id + XChaCha20-Poly1305 (crates/vellum-crypt).
+vellum-crypt = { path = "crates/vellum-crypt" }
 wordcraft-mcp = { path = "crates/mcp" }
 wordcraft-zotero = { path = "crates/zotero" }
 wordcraft-control-key = { path = "crates/control-key" }

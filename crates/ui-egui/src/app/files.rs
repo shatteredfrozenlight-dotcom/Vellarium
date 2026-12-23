@@ -747,8 +747,9 @@ impl WordApp {
         let stem = unnamed.then(first).flatten().unwrap_or_else(|| self.title_stem());
         let markdown = !self.browser_saves() && self.session.path.as_deref().is_some_and(wordcraft_engine::cmd::md_source::is_markdown_file);
         match ext {
-            Some(e) if markdown || wordcraft_engine::io::is_word_package(&e) => format!("{stem}.{e}"),
-            _ => format!("{stem}.docx"),
+            Some(e) if markdown || e == wordcraft_engine::vault::EXT || wordcraft_engine::io::is_word_package(&e) => format!("{stem}.{e}"),
+            // A new document goes into the vault, sealed.
+            _ => format!("{stem}.{}", wordcraft_engine::vault::EXT),
         }
     }
 

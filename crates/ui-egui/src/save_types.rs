@@ -14,7 +14,7 @@ fn save_exts(name: &str) -> Vec<String> {
         // A .markdown file is under Markdown's one entry in the list.
         .map(|e| if e == "markdown" { "md".to_string() } else { e })
         .filter(|e| wordcraft_engine::io::SAVE_EXTS.contains(&e.as_str()))
-        .unwrap_or_else(|| "docx".to_string());
+        .unwrap_or_else(|| wordcraft_engine::vault::EXT.to_string());
     let mut exts: Vec<String> = Vec::with_capacity(wordcraft_engine::io::SAVE_EXTS.len());
     exts.push(suggested.clone());
     exts.extend(wordcraft_engine::io::SAVE_EXTS.iter().filter(|e| **e != suggested).map(|e| (*e).to_string()));
@@ -36,6 +36,7 @@ pub fn save_filters(name: &str) -> Vec<FileFilter> {
 /// A readable name for a save format's extension.
 fn format_name(ext: &str) -> String {
     match ext {
+        "vellum" => "Vellum Document, encrypted".into(),
         "docx" => "Word Document".into(),
         "docm" => "Word Macro-Enabled Document".into(),
         "dotx" => "Word Template".into(),

@@ -25,7 +25,7 @@ const MAX_FONTS_PER_PICK: usize = 2000;
 /// Picture suffixes shared by native/web choosers, drop dispatch and copied-file paste.
 pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "wmf", "emf"];
 const DOCUMENTS: &[&str] =
-    &["docx", "docm", "dotx", "dotm", "doc", "dot", "odt", "ott", "fodt", "rtf", "txt", "md", "html", "htm", "mht", "mhtml", "tex", "json", "xml"];
+    &["vellum", "docx", "docm", "dotx", "dotm", "doc", "dot", "odt", "ott", "fodt", "rtf", "txt", "md", "html", "htm", "mht", "mhtml", "tex", "json", "xml"];
 
 /// The file types Open offers, as (label, extensions; `*` is any file): pictures for Insert/Change
 /// Picture, recipient lists for Select Recipients › Use an Existing List…, documents otherwise.
@@ -35,7 +35,7 @@ pub fn open_filters(purpose: &str) -> &'static [(&'static str, &'static [&'stati
         "font" => &[("Fonts", wordcraft_fonts::FONT_FILE_EXTS)],
         "sources" => &[("Word sources", &["xml"]), ("All files", &["*"])],
         "recipients" => &[("Recipient lists", wordcraft_engine::cmd::mailings::RECIPIENT_EXTENSIONS), ("All files", &["*"])],
-        _ => &[("Documents", DOCUMENTS), ("Word document", &["docx"]), ("All files", &["*"])],
+        _ => &[("Documents", DOCUMENTS), ("Vellum document", &["vellum"]), ("Word document", &["docx"]), ("All files", &["*"])],
     }
 }
 
@@ -55,6 +55,11 @@ fn with_open_filters(mut request: PickRequest, purpose: &str) -> PickRequest {
 /// Apply the selected local folder to document Open and the save/export of an unsaved document.
 /// The file service keeps explicit and previously used folders ahead of this fallback.
 #[cfg(not(target_arch = "wasm32"))]
+/// The vault folder, where Open and Save start when no default location is set.
+fn vault_folder() -> Option<std::path::PathBuf> {
+    wordcraft_engine::vault::dir().filter(|d| d.is_dir())
+}
+
 pub(crate) fn with_default_folder(req: PickRequest, saved: Option<&str>, has_path: bool) -> PickRequest {
     let applies = match (req.kind, req.purpose.as_str()) {
         (PickKind::Open, "document") => true,
@@ -64,7 +69,7 @@ pub(crate) fn with_default_folder(req: PickRequest, saved: Option<&str>, has_pat
     if applies
         && req.directory.is_none()
         && req.default_directory.is_none()
-        && let Some(folder) = usable_default_location(saved)
+        && let Some(folder) = usable_default_location(saved).or_else(vault_folder)
     {
         return req.default_directory(folder);
     }

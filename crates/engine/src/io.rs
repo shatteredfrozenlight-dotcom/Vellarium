@@ -13,6 +13,7 @@ pub(crate) use safe_save::recovery_record_events;
 
 /// Formats Vellum opens.
 pub const OPEN_EXTS: &[&str] = &[
+    "vellum",
     "docx",
     "docm",
     "dotx",
@@ -39,7 +40,7 @@ pub const OPEN_EXTS: &[&str] = &[
 ];
 /// Formats Vellum saves (Save As).
 pub const SAVE_EXTS: &[&str] =
-    &["docx", "docm", "dotx", "dotm", "pdf", "txt", "md", "html", "rtf", "odt", "ott", "fodt", "tex", "png", "json", "xml"];
+    &["vellum", "docx", "docm", "dotx", "dotm", "pdf", "txt", "md", "html", "rtf", "odt", "ott", "fodt", "tex", "png", "json", "xml"];
 
 /// Magic number for ZIP package signatures (used by .docx/.docm/.dotx/.dotm).
 const ZIP_SIG: &[u8] = b"PK\x03\x04";
@@ -215,6 +216,11 @@ pub fn region_page(region: &wordcraft_geom::Region) -> wordcraft_doc::SectionPro
 /// [`open_bytes_with`] in `region`: a file that gives no page size opens on the region's paper
 /// (see [`region_page`]); a document with its own page size keeps it.
 pub fn open_bytes_in(name: &str, bytes: &[u8], password: Option<&str>, region: &wordcraft_geom::Region) -> Result<(Document, bool), String> {
+    if ext_of(name) == crate::vault::EXT {
+        // Decrypted in memory only; the copy is wiped once read.
+        let plain = crate::vault::unseal(bytes)?;
+        return open_bytes_in(&crate::vault::inner_name(name), &plain, None, region).map(|(doc, _)| (doc, false));
+    }
     let page = region_page(region);
     let (doc, encrypted) = read_bytes(name, bytes, password, &page)?;
     load_embedded_fonts(&doc);
@@ -569,6 +575,11 @@ pub fn save_bytes_opts(name: &str, doc: &Document, opts: &ExportOptions) -> Resu
             Ok(if opts.markup && opts.comments { wordcraft_formats::comments::append("txt", doc, bytes) } else { bytes })
         }
         "json" => serde_json::to_vec_pretty(doc).map_err(|e| e.to_string()),
+        // A vault document: the Word document, sealed in memory before anything is written.
+        crate::vault::EXT => {
+            let plain = zeroize::Zeroizing::new(save_bytes_opts(&crate::vault::inner_name(name), doc, opts)?);
+            crate::vault::seal(&plain)
+        }
         other => match crate::io_ext::save(other, doc, opts) {
             Some(r) => r,
             None => Err(format!("{name}: can't save as `.{other}`")),

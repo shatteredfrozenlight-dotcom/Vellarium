@@ -28,6 +28,8 @@ log = { workspace = true }
 # The nightly launch profile's refusal dialog (a native message box, like the app's other OS errors).
 rfd = { workspace = true }
 thiserror = { workspace = true }
+# The unlock screen's passphrase is wiped after use.
+zeroize = { workspace = true }
 # The suite's shared libraries: the runtime hooks (`ui`, `ui-app`), file dialogs, the control
 # channel's arguments, the GPU choice, printing, settings and window placement, the OS appearance
 # reader and the system clipboard.

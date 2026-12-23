@@ -1,0 +1,20 @@
+[package]
+name = "vellum-crypt"
+publish = false
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+description = "Per-file envelope encryption for Vellum: Argon2id + XChaCha20-Poly1305."
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+argon2 = "0.5"
+chacha20poly1305 = "0.10"      # provides XChaCha20Poly1305 (24-byte nonce)
+rand_core = { version = "0.6", features = ["std"] }
+zeroize = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+hex = "0.4"

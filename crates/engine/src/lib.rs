@@ -9,6 +9,7 @@
 /// Names the app in saved Word files' `docProps/app.xml`.
 pub use wordcraft_docx::set_application_name;
 pub mod catalog;
+pub mod vault;
 pub mod cmd;
 pub mod custom_dict;
 pub(crate) mod doc_state;
