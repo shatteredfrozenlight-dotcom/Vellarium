@@ -1,6 +1,8 @@
 # Vellarium
 
-**An offline, encrypted word processor for Linux.** Nothing leaves your computer, and every document you
+*Secure Document Writer for Linux*
+
+**An offline, encrypted word processor.** Nothing leaves your computer, and every document you
 keep is sealed with your passphrase.
 
 Vellarium is a hardened fork of [WordCraft](https://github.com/storytold/wordcraft), the open-source word
