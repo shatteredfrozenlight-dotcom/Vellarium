@@ -18,7 +18,9 @@ use wordcraft_engine::cmd::objects::EmbeddedFile;
 use crate::WordApp;
 
 /// Whether this system has an app chooser to hand a file to.
-pub(crate) const AVAILABLE: bool = cfg!(any(target_os = "linux", windows));
+/// Off in Vellarium: handing a file to another app means writing a readable copy to the temporary folder
+/// and passing it outside the sandbox. Files leave only through Save a Copy, which the user aims.
+pub(crate) const AVAILABLE: bool = false;
 
 /// The kinds of file Open With… offers: documents, spreadsheets, presentations, rich text and
 /// plain text, in formats that can't hold macros. Programs, scripts and every format that can hold
@@ -126,7 +128,7 @@ fn is_plain_text(bytes: &[u8]) -> bool {
 /// its result.
 pub(crate) fn open_with_refusal(file: &EmbeddedFile) -> Option<String> {
     if !AVAILABLE {
-        return Some(tl!("Opening embedded files isn't available on this system yet. Save a copy instead.").to_string());
+        return Some(tl!("Vellarium doesn't hand files to other apps. Save a copy instead.").to_string());
     }
     if !openable(&file.name, &file.bytes) {
         return Some(tl!("This kind of file can only be saved, not opened from the document.").to_string());

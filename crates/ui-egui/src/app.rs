@@ -18,6 +18,8 @@ mod control;
 mod files;
 pub(crate) use files::Closing;
 #[cfg(test)]
+pub(crate) use files::save_stem;
+#[cfg(test)]
 pub(crate) use files::suggested_stem;
 pub(crate) mod fonts;
 pub(crate) mod frame;

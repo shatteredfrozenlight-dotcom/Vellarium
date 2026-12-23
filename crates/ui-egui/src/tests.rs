@@ -76,6 +76,15 @@ fn save_as_suggests_the_first_words_of_a_new_document() {
     assert_eq!(app.default_save_name(), "kept.docm", "a saved file keeps its name and format");
 }
 
+/// A document headed for the vault isn't named after its first words: its file name isn't encrypted.
+#[test]
+fn a_sealed_document_is_not_named_after_its_first_words() {
+    let first = || Some("Diagnosis and treatment plan".to_string());
+    let title = || "Document1".to_string();
+    assert_eq!(crate::app::save_stem(true, true, first, title), "Document1");
+    assert_eq!(crate::app::save_stem(true, false, first, title), "Diagnosis and treatment plan", "ordinary files keep the suggestion");
+}
+
 /// #3634: every source of the title (path, file name, document title) drops NUL.
 #[test]
 fn title_stem_omits_nul_from_each_title_source() {

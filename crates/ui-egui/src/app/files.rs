@@ -742,15 +742,16 @@ impl WordApp {
     /// its first words, as Word suggests them (#5793), instead of `Document1`.
     pub(crate) fn default_save_name(&self) -> String {
         let ext = self.session.path.as_ref().and_then(|p| p.extension()).map(|e| e.to_string_lossy().to_string());
-        let unnamed = self.session.path.is_none() && self.session.file_name.is_none() && self.session.doc.core.title.trim().is_empty();
-        let first = || self.session.doc.body.iter().filter_map(|b| b.as_para()).map(|p| p.plain_text()).find_map(|t| suggested_stem(&t));
-        let stem = unnamed.then(first).flatten().unwrap_or_else(|| self.title_stem());
         let markdown = !self.browser_saves() && self.session.path.as_deref().is_some_and(wordcraft_engine::cmd::md_source::is_markdown_file);
-        match ext {
-            Some(e) if markdown || e == wordcraft_engine::vault::EXT || wordcraft_engine::io::is_word_package(&e) => format!("{stem}.{e}"),
+        let ext = match ext {
+            Some(e) if markdown || e == wordcraft_engine::vault::EXT || wordcraft_engine::io::is_word_package(&e) => e,
             // A new document goes into the vault, sealed.
-            _ => format!("{stem}.{}", wordcraft_engine::vault::new_document_ext()),
-        }
+            _ => wordcraft_engine::vault::new_document_ext().to_string(),
+        };
+        let unnamed = self.session.path.is_none() && self.session.file_name.is_none() && self.session.doc.core.title.trim().is_empty();
+        let sealed = ext == wordcraft_engine::vault::EXT;
+        let first = || self.session.doc.body.iter().filter_map(|b| b.as_para()).map(|p| p.plain_text()).find_map(|t| suggested_stem(&t));
+        format!("{}.{ext}", save_stem(unnamed, sealed, first, || self.title_stem()))
     }
 
     /// Say how the print job went, once, in the window showing the printed document.
@@ -994,4 +995,11 @@ pub(crate) fn suggested_stem(text: &str) -> Option<String> {
     }
     let words = words.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
     (!words.is_empty()).then_some(words)
+}
+
+/// The suggested name (without extension) for Save As: a document that was never saved and has no title
+/// is named after its first words, except a sealed one, since a vault file's name isn't encrypted and
+/// would show the document's opening words to anyone who can list the folder.
+pub(crate) fn save_stem(unnamed: bool, sealed: bool, first: impl FnOnce() -> Option<String>, title: impl FnOnce() -> String) -> String {
+    (unnamed && !sealed).then(first).flatten().unwrap_or_else(title)
 }

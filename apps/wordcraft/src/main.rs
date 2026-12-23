@@ -96,6 +96,8 @@ impl App {
         match request {
             VaultRequest::Lock => {
                 wordcraft_engine::vault::lock();
+                // Leave no readable copy of a document on the clipboard.
+                wordcraft_ui_egui::system_clipboard::clear_own_copy(ctx);
                 self.gate = Some(unlock::Gate::locked());
                 ctx.send_viewport_cmd(egui::ViewportCommand::Title("Vellarium".into()));
             }

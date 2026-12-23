@@ -253,6 +253,17 @@ pub(crate) fn offer_or_copy_text(ctx: &egui::Context, items: &[ClipItem], plain_
     matches!(result, Ok(Written::Written))
 }
 
+/// Empties the clipboard if it still holds what Vellarium last copied, so locking leaves no readable copy
+/// of a document behind. A copy made in another app since then is left alone. Returns whether it cleared.
+pub fn clear_own_copy(ctx: &egui::Context) -> bool {
+    let clip = ClipboardHandle::of(ctx);
+    if !clip.holds_ours() {
+        return false;
+    }
+    clip.put(&[ClipItem::Text("".into())]);
+    true
+}
+
 /// Put what Copy or Cut returned on the system clipboard: a lone picture as an image with its
 /// HTML and text; anything else as text, HTML and RTF (equations as MathML, #816; a lone
 /// equation in the MathML formats too, #1297; formatting for other programs, #1523).
@@ -1390,5 +1401,19 @@ mod tests {
         assert_eq!(stale_pasted.chars().count(), INPUT_TEXT_LIMIT);
         assert_eq!(stale_pasted, cut);
         assert!(!bold_at(&stale, 0));
+    }
+
+    /// Locking empties the clipboard of Vellarium's own copy; with nothing copied from Vellarium it does nothing.
+    /// (Whether a later copy in another app still counts as ours is the clipboard library's call.)
+    #[test]
+    fn locking_clears_our_own_copy() {
+        let a = app_holding(&[]);
+        let ctx = a.ctx.clone().unwrap();
+        assert!(!clear_own_copy(&ctx), "nothing of ours to clear");
+
+        assert!(offer_or_copy_text(&ctx, &[ClipItem::Text("secret paragraph".into())], "secret paragraph"));
+        assert!(clear_own_copy(&ctx), "our copy is cleared");
+        let left = ClipboardHandle::of(&ctx).read_text().unwrap().unwrap_or_default();
+        assert!(!left.contains("secret"), "nothing of the copy is left: {left:?}");
     }
 }

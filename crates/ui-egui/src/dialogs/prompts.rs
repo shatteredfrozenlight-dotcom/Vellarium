@@ -249,9 +249,7 @@ pub(crate) fn open_embedded_file(app: &mut WordApp, file: EmbeddedFile) -> Dialo
     let name = file.name.clone();
     let mut prompt = StandardPrompt::custom(crate::i18n::fmt(tl!("This object holds {name}."), &[("name", &name)])).title(tl!("Embedded file"));
     prompt = if !crate::open_with::AVAILABLE {
-        prompt
-            .paragraph(tl!("Opening embedded files isn't available on this system yet. You can save a copy."))
-            .default_choice(PromptChoice::Alternate)
+        prompt.paragraph(tl!("Vellarium doesn't hand files to other apps. You can save a copy.")).default_choice(PromptChoice::Alternate)
     } else if !crate::open_with::openable(&name, &file.bytes) {
         prompt.paragraph(tl!("This kind of file can only be saved, not opened from the document.")).default_choice(PromptChoice::Alternate)
     } else {

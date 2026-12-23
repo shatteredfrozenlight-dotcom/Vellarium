@@ -1545,7 +1545,8 @@ fn an_agent_can_open_an_embedded_file_only_inside_its_folders() {
     select_object(&mut a, 0);
     let refused = confine(roots.as_ref(), || a.run("ui.openEmbeddedWith", json!({})));
     let why = refused.expect_err("the temp folder is outside the agent's folders").to_string();
-    assert!(why.contains("write root"), "refused by the agent's folders: {why}");
+    // Vellarium turns Open With off for everyone (open_with::AVAILABLE), which refuses it before the folders are checked.
+    assert!(why.contains("write root") || !crate::open_with::AVAILABLE, "refused by the agent's folders: {why}");
     assert!(a.open_with.is_empty(), "no copy was handed to a chooser");
     std::fs::remove_dir_all(dir).ok();
 }
@@ -1568,7 +1569,7 @@ fn an_agent_answering_open_with_is_refused_in_the_result() {
     assert_eq!(asked["openWith"], false, "Open With isn't offered to this agent");
     let answered = confine(roots.as_ref(), || a.run("ui.embeddedFile", json!({"answer": "openWith"})));
     let why = answered.expect_err("refused in the result").to_string();
-    assert!(why.contains("write root"), "{why}");
+    assert!(why.contains("write root") || !crate::open_with::AVAILABLE, "{why}");
     crate::dialogs::host::settle(&mut a, &ctx);
     assert!(a.open_with.is_empty(), "no copy was handed to a chooser");
     assert!(crate::dialogs::prompts::pending_embedded_file(&a).is_some(), "the question is still open");

@@ -8,7 +8,8 @@ Next, roughly in order:
 1. **Confinement.** Done: the bubblewrap sandbox (no network; only the vault and the folders you list)
    with a system-call filter. The AppArmor profile is written and compiles; next it needs a run on a
    real AppArmor system in complain mode before blocking is turned on.
-2. **Plaintext leaks.** Check printing, the clipboard and temporary files for unencrypted copies.
+2. **Plaintext leaks.** Done: checked logs, settings, temporary files, recovery copies and printing;
+   clipboard cleared on lock; vault documents get plain names; "Open with" for embedded files is off.
 3. **Unlocking.** Optional security key (FIDO2) unlock.
 4. **Spell check** languages bundled, since Vellarium can't download them.
 5. **Packaging.** A prebuilt release, so you don't need to build from source.

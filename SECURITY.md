@@ -52,6 +52,12 @@ https://github.com/storytold/wordcraft/security.
   however the program starts. It has been compiled but not yet run on a real AppArmor kernel, so it
   installs in complain mode (logging only) until you turn on blocking.
 
+- **No stray readable copies** (checked by saving, exporting and printing in the sandbox, then searching
+  every file left behind for the typed text): the log and settings hold no document names or text,
+  crash-recovery copies are sealed, temporary files live in the sandbox's in-memory `/tmp`, and "Open
+  with another app" for embedded files is off, since it wrote a readable copy for another program.
+  Readable files appear only where you export them.
+
 ## Known limits
 
 Be clear about what this does **not** protect against:
@@ -59,9 +65,14 @@ Be clear about what this does **not** protect against:
 - **Malware running as you while Vellarium is unlocked** can read the screen, the keyboard and memory.
   Encryption at rest can't help there.
 - **Exports are plain files.** `.docx`, `.odt`, PDF and the other share formats are unencrypted by design.
-- **File names in the vault folder are visible**; only their contents are encrypted. Locking hides the
-  document's name in the window title.
-- **Printing and the clipboard** go through the system as usual.
+- **File names in the vault folder are visible**; only their contents are encrypted. Save suggests a
+  plain name (Document1) for a vault document rather than its first words, and locking hides the
+  document's name in the window title. Choose names that don't give anything away.
+- **Printing** goes through the system's print service. CUPS keeps a copy of each printed document
+  for a day by default (`/var/spool/cups`, readable only by the system). To have it delete them as soon
+  as a job prints: `sudo cupsctl PreserveJobFiles=No`.
+- **The clipboard** holds what you copy, like any app's. Locking Vellarium clears it if it still holds
+  Vellarium's copy; a clipboard manager, if you run one, may already have kept its own.
 - **Importers are the riskiest code.** Opening an untrusted Word, OpenDocument or RTF file exercises large
   parsers. Rust's memory safety removes whole classes of bugs, but not all. The sandbox limits what a bad
   document could reach; it can still read and change the vault and the folders you share, and use the

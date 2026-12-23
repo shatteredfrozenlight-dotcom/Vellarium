@@ -152,6 +152,27 @@ pub(crate) fn inner_name(name: &str) -> String {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) static TEST_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// For the interface's tests (the `test-support` feature, never in a build of the app): one
+/// throwaway vault in a scratch folder, created and opened once for the whole test process, so
+/// what seals (recovery copies, `.vellarium` saves) works there as it does after unlocking.
+#[cfg(feature = "test-support")]
+pub fn open_test_vault() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // A new folder every run, so a stale vault from an earlier process is never reused.
+        let run = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let dir = std::env::temp_dir().join(format!("vellarium-ui-test-vault-{}-{run}", std::process::id())).join("vault");
+        *TEST_DIR.lock().unwrap_or_else(PoisonError::into_inner) = Some(dir);
+        // A failure shows up in the tests that need the vault; say why here.
+        if let Err(e) = create("interface test passphrase") {
+            eprintln!("open_test_vault: couldn't create the test vault: {e}");
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,21 +230,4 @@ mod tests {
     fn use_test_dir(home: &std::path::Path) {
         *TEST_DIR.lock().unwrap_or_else(PoisonError::into_inner) = Some(home.join("vellarium").join("vault"));
     }
-}
-
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) static TEST_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
-
-/// For the interface's tests (the `test-support` feature, never in a build of the app): one
-/// throwaway vault in a scratch folder, created and opened once for the whole test process, so
-/// what seals (recovery copies, `.vellarium` saves) works there as it does after unlocking.
-#[cfg(feature = "test-support")]
-pub fn open_test_vault() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        let dir = std::env::temp_dir().join(format!("vellarium-ui-test-vault-{}", std::process::id())).join("vault");
-        let _ = std::fs::remove_dir_all(&dir);
-        *TEST_DIR.lock().unwrap_or_else(PoisonError::into_inner) = Some(dir);
-        create("interface test passphrase").expect("test vault");
-    });
 }

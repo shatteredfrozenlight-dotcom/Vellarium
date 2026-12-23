@@ -12,6 +12,7 @@ checks, no downloads, no accounts.
 - **Crash-recovery copies** of open documents (`~/.config/wordcraft/recovery`), encrypted by the vault.
 - **Settings** (`~/.config/wordcraft`): your preferences, theme, the author name and initials you enter,
   your custom dictionary, and recently opened files. Vault documents are never added to the recent list.
-- **Diagnostic logs**, kept locally and never sent anywhere.
+- **Diagnostic logs**, kept locally and never sent anywhere. They record what the app did (errors,
+  graphics, timings), not your document names or text.
 
 Deleting those folders removes everything Vellarium has stored.
