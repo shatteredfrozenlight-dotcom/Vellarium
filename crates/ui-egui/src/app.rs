@@ -27,8 +27,6 @@ mod prefs;
 
 #[cfg(test)]
 pub(crate) use commands::works_without_document;
-#[cfg(test)]
-pub(crate) use control::bind_agent_roots;
 
 /// WordCraft's own sizes over the size set. The display role is the File pages' titles (Info, Open, Print,
 /// Options…), production's 26 pt semibold over its 15 pt section headings; the suite's display size (38 pt) is a
@@ -230,10 +228,13 @@ impl WordApp {
         let mut env = RootEnv::new()
             .scale(self.ui.interface_size.scale(self.native_scale, self.auto_scale_limit))
             .direction(direction)
-            .mode(self.ui.theme.mode())
+            .mode(craft::theme::ModeChoice::Dark)
             .wheel_speed(WheelSpeed::new(line, point))
             .alt_code_pages(AltCodePages::new(ansi, oem))
             .set(ComponentSet::Productivity);
+        if let Some(def) = theme::glass::theme_def(&self.ui.glass) {
+            env = env.library_theme(def);
+        }
         env.motion = self.ui.animations.motion_drawn(self.software_drawing);
         env.sizes = std::sync::Arc::clone(&APP_SIZES);
         env
@@ -356,6 +357,8 @@ impl WordApp {
 
     /// [`WordApp::logic`] inside the frame's roots, if any.
     fn frame_logic(&mut self, ctx: &egui::Context) {
+        // First, so every see-through surface is drawn over it.
+        theme::glass::paint_backdrop(ctx, &self.ui.glass);
         let lang = i18n::Lang::from_pref(&self.ui.language);
         if self.ctx.is_none() {
             theme::set_dark_text_curve(ctx);

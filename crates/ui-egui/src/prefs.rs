@@ -54,8 +54,11 @@ pub struct Prefs {
     /// The font pickers' stars and Recently Used Fonts (the section at the top of the font list,
     /// #2068), shared by every font box.
     pub font_picker: craft::font_manager::picker::FontPickerSettings,
-    /// Interface theme: light, dark, or follow the OS appearance (#115).
+    /// Interface theme: light, dark, or follow the OS appearance (#115). Scriptorium draws dark glass
+    /// only ([`Prefs::glass`]); this is kept so older settings still read.
     pub theme: theme::Appearance,
+    /// The glass theme: preset, opacity, glow and accent (File › Options › General).
+    pub glass: theme::glass::GlassSettings,
     /// Interface size (#475, #822): Auto (the display scale the system reports) or an absolute
     /// size in percent. Junk saved values read as Auto; out-of-range ones are clamped to 50–300 %.
     #[serde(rename = "uiScale")]
@@ -213,6 +216,7 @@ impl Default for Prefs {
             recent_colors: Vec::new(),
             font_picker: craft::font_manager::picker::FontPickerSettings::default(),
             theme: theme::Appearance::default(),
+            glass: theme::glass::GlassSettings::default(),
             interface_size: theme::InterfaceSize::default(),
             legacy_interface_size: None,
             animations: theme::Animations::default(),
@@ -252,7 +256,7 @@ impl Default for Prefs {
             dictionary: Vec::new(),
             display_server: DisplayServer::Auto,
             status_count: StatusCount::default(),
-            font_download_notice: true,
+            font_download_notice: false,
             scroll_speed: ScrollSpeed::default(),
             touchpad_scroll_speed: ScrollSpeed::default(),
             integrations: Integrations::default(),

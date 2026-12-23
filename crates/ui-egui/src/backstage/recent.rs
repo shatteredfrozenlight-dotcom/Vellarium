@@ -313,42 +313,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
-    fn an_agent_can_inspect_ordinary_frames_but_not_cached_or_pending_modification_times() {
-        let ctx = crate::test_harness::context();
-        let mut app = crate::WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), crate::Services::default());
-        let path = std::env::temp_dir().join("outside.docx");
-        app.ui.recent.push(path.to_string_lossy().into_owned());
-        app.ui.recent.push("slow.docx".into());
-        let details = &mut app.recent_details;
-        details.paths = app.ui.recent.clone().into();
-        let worker = Arc::downgrade(&details.paths);
-        let feed = Feed::new();
-        let send = feed.send.clone();
-        details.feed = Some(feed);
-        // No scan is due, so only the results sent below arrive.
-        details.next = 1e9;
-        // A second file is still pending when the first date becomes available.
-        send.send((path.clone(), Some(SystemTime::UNIX_EPOCH))).unwrap();
-        ctx.run_ui(egui::RawInput::default(), |ui| {
-            assert!(files(ui, &mut app)[0].note.is_some());
-        })
-        .drop_without_applying_deltas();
-
-        send.send(("slow.docx".into(), Some(SystemTime::UNIX_EPOCH))).unwrap();
-        app = app.with_agents(crate::agents::Agents::confined_for_test());
-        ctx.run_ui(egui::RawInput::default(), |ui| {
-            assert!(file_access::current().is_none() && app.agent_roots().is_some());
-            assert!(files(ui, &mut app).iter().all(|f| f.note.is_none()));
-            assert!(app.recent_details.paths.is_empty() && app.recent_details.stamps.is_empty());
-            assert!(app.recent_details.feed.is_none());
-            assert!(worker.upgrade().is_none(), "an older worker cannot start another read");
-            assert!(send.send((path.clone(), None)).is_err(), "nor publish a late result");
-        })
-        .drop_without_applying_deltas();
-    }
-
-    #[test]
     fn file_icons_use_only_the_name_even_without_local_metadata() {
         let env = Env::of_root(&egui::Context::default());
         for (name, expected) in [

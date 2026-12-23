@@ -274,7 +274,6 @@ pub(super) fn show(app: &mut WordApp, ui: &mut Ui, lay: &Arc<DocLayout>) {
 mod tests {
     use super::*;
 
-    use serde_json::json;
     use wordcraft_doc::{Document, Paragraph, Rgb, para_block};
     use wordcraft_engine::Session;
 
@@ -370,73 +369,6 @@ mod tests {
             }
             _ => None,
         })
-    }
-
-    #[test]
-    fn print_preview_paints_an_outside_outline_around_the_actual_picture() {
-        let light = check_preview_outline("light", craft::theme::Mode::Light);
-        let dark = check_preview_outline("dark", craft::theme::Mode::Dark);
-        assert_ne!(light.0, dark.0, "the built-in modes paint different wells");
-        assert_ne!(light.1, dark.1, "the outline follows the mode");
-    }
-
-    fn check_preview_outline(theme: &str, mode: craft::theme::Mode) -> (Color32, Color32) {
-        let mut app = WordApp::new(Session::new(preview_document(Some(PAPER))), crate::Services::default());
-        app.run("ui.theme", serde_json::json!({"value": theme})).unwrap();
-        let mut h = crate::test_harness::builder_with(|| crate::test_harness::install_spec().app_id(crate::os_window::app_id()))
-            .with_size(egui::vec2(1200.0, 800.0))
-            .build_eframe(|_| app);
-        h.state_mut().run("ui.backstage", json!({"value": true, "page": "print"})).unwrap();
-        h.run_steps(6);
-        assert_eq!(h.state().root_env().resolved(&h.ctx).mode, mode);
-        let fit_scale = h.state().print.view.transform.scale;
-        assert!(h.state().print.view.fit);
-
-        let mut colors = None;
-        for (factor, fits) in [(1.0, true), (0.65, true), (1.25, false)] {
-            if factor != 1.0 {
-                h.state_mut().print.view = h.state().print.view.zoomed_to(fit_scale * factor);
-                h.run_steps(2);
-            }
-            let mut shapes = Vec::new();
-            sheet_shapes(&h.output().shapes, &mut shapes);
-            let gap = 1.0 / h.ctx.pixels_per_point();
-            let (picture_idx, picture_bounds, picture_clip) = shapes
-                .iter()
-                .enumerate()
-                .filter_map(|(i, &(shape, clip))| match shape {
-                    egui::Shape::Mesh(mesh) if mesh.texture_id != egui::TextureId::default() => Some((i, mesh.calc_bounds(), clip)),
-                    _ => None,
-                })
-                .max_by(|(_, a, _), (_, b, _)| a.area().total_cmp(&b.area()))
-                .expect("the actual preview draws the page texture");
-            let (outline, clip) = shapes[picture_idx + 1..]
-                .iter()
-                .find_map(|&(shape, clip)| match shape {
-                    egui::Shape::Rect(rect) if clip == picture_clip && rect.stroke.width > 0.0 => {
-                        let picture = rect.rect.shrink(gap);
-                        let visible = if fits { picture } else { picture.intersect(clip) };
-                        let surrounds_picture = (picture_bounds.center() - visible.center()).length() < 2.0
-                            && (picture_bounds.size() - visible.size()).abs().max_elem() < 4.0;
-                        surrounds_picture.then_some((rect, clip))
-                    }
-                    _ => None,
-                })
-                .expect("the actual preview emits its outline around the page texture");
-            assert_eq!(outline.stroke_kind, StrokeKind::Outside);
-            assert_eq!(outline.fill, Color32::TRANSPARENT);
-            let bg = preview_well_fill(&shapes[..picture_idx], clip);
-            colors.get_or_insert((bg, outline.stroke.color));
-            let contrast = contrast_ratio(outline.stroke.color, bg);
-            assert!(contrast >= 3.0, "{theme}: rendered sheet edge contrast against {bg:?} ({contrast:.2}:1) is below 3:1");
-            let picture = outline.rect.shrink(gap);
-            if fits {
-                assert!(clip.contains_rect(outline.rect.expand(outline.stroke.width)), "all four outline sides fit");
-            } else {
-                assert!(!clip.contains_rect(picture), "the actual page extends past the clip when zoomed in");
-            }
-        }
-        colors.unwrap()
     }
 
     #[test]

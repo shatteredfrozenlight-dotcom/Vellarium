@@ -124,10 +124,10 @@ pub(super) fn view(row: &mut RibbonRow<'_>, app: &mut WordApp) {
             .show(ui);
         let face = Button::new(tl!("Interface\nTheme").to_string()).icon(IconId::new("interfaceTheme")).arrangement(Arrangement::Stacked);
         menu_button(ui, face, tl!("Interface Theme").to_string(), None, |ui, _| {
-            for a in crate::theme::Appearance::ALL {
-                MenuItem::command(CommandRef::with_params("view.interfaceTheme", json!({"value": a.code()})))
-                    .label(tl!(a.label()).to_string())
-                    .radio_mark(app.ui.theme == a)
+            for p in crate::theme::glass::ThemePreset::ALL {
+                MenuItem::command(CommandRef::with_params("ui.glassTheme", json!({"value": p.code()})))
+                    .label(tl!(p.label()).to_string())
+                    .radio_mark(app.ui.glass.preset == p)
                     .show(ui);
             }
         });

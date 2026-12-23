@@ -923,6 +923,20 @@ impl WordApp {
                 self.ui.theme = if dark { theme::Appearance::Dark } else { theme::Appearance::Light };
                 json!({"dark": dark, "theme": self.ui.theme.code()})
             }
+            "ui.glassTheme" => {
+                // View › Interface Theme and File › Options: a glass preset by its code; it brings back
+                // the preset's own accent. No value reads it.
+                if let Some(v) = s("value") {
+                    match theme::glass::ThemePreset::from_code(v) {
+                        Some(preset) => {
+                            self.ui.glass.preset = preset;
+                            self.ui.glass.accent = None;
+                        }
+                        None => return Some(Err(format!("unknown theme {v:?}"))),
+                    }
+                }
+                json!({"theme": self.ui.glass.preset.code()})
+            }
             "ui.theme" => {
                 // `light`, `dark` or `system` (follow the OS appearance); no value reads it.
                 if let Some(v) = s("value") {
@@ -1578,6 +1592,7 @@ pub(crate) fn works_without_document(id: &str) -> bool {
             | "ui.keytips"
             | "ui.dark"
             | "ui.theme"
+            | "ui.glassTheme"
             | "ui.interfaceSize"
             | "ui.resetInterfaceSize"
             | "ui.animations"

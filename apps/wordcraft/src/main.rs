@@ -973,7 +973,7 @@ fn main() -> eframe::Result {
             let doc = app.session.normal_document();
             app.replace_startup_document(doc);
         }
-        app.tell_about_font_downloads();
+        // No "missing fonts can be downloaded" box: this build downloads nothing.
         if prefs::enabled()
             && let Some(dir) = wordcraft_control_key::settings_dir()
         {

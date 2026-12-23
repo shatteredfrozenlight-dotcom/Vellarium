@@ -248,7 +248,9 @@ impl<'a> OptionsModel<'a> {
         let size = ui.interface_size.percent().map_or_else(|| "auto".to_string(), |p| p.to_string());
         match page {
             "general" => vec![
-                ("general.theme", Choice(ui.theme.code().to_string())),
+                ("general.glassTheme", Choice(ui.glass.preset.code().to_string())),
+                ("general.glassOpacity", Int(i64::from(ui.glass.opacity))),
+                ("general.glassGlow", Int(i64::from(ui.glass.glow))),
                 ("general.interfaceSize", Choice(size)),
                 ("general.paperColor", Choice(id_of(&prefs.paper_color))),
                 ("general.textSmoothing", Choice(id_of(&prefs.text_smoothing))),
@@ -314,7 +316,8 @@ impl PreferencesModel for OptionsModel<'_> {
     fn pages(&self) -> Vec<PageSpec<'_>> {
         use crate::StatusCount;
         use crate::scroll::ScrollSpeed;
-        use crate::theme::{Animations, Appearance};
+        use crate::theme::Animations;
+        use crate::theme::glass::ThemePreset;
         let app = &*self.app;
         let s = &self.strings;
         let prefs = &app.session.prefs;
@@ -337,10 +340,17 @@ impl PreferencesModel for OptionsModel<'_> {
                     Some(tl!("Interface")),
                     vec![
                         RowSpec::new(
-                            "general.theme",
-                            tl!("Interface theme:"),
-                            RowKind::choice(app.ui.theme.code(), entries(Appearance::ALL.iter().map(|a| (a.code(), tl!(a.label()))))),
+                            "general.glassTheme",
+                            tl!("Theme:"),
+                            RowKind::choice(app.ui.glass.preset.code(), entries(ThemePreset::ALL.iter().map(|p| (p.code(), tl!(p.label())))))
+                                .colors(ThemePreset::ALL.iter().map(|p| (p.code(), p.accent())).collect()),
                         ),
+                        RowSpec::new("general.glassOpacity", tl!("Panel opacity:"), RowKind::int(i64::from(app.ui.glass.opacity), 30..=95).unit_text("%"))
+                            .help(tl!("Lower lets more of the background glow show through the title bar, the ribbon and the space around the page. Menus, panes, dialogs and the page stay solid.")),
+                        RowSpec::new("general.glassGlow", tl!("Background glow:"), RowKind::int(i64::from(app.ui.glass.glow), 0..=100).unit_text("%"))
+                            .help(tl!("0% is a flat, matte background.")),
+                        RowSpec::new("general.glassAccent", tl!("Accent color:"), RowKind::Color(app.ui.glass.accent()))
+                            .help(tl!("Choosing a theme brings back its own accent.")),
                         RowSpec::new("general.interfaceSize", tl!("Interface size:"), RowKind::Custom).help(tl!(
                             "Makes the ribbon, menus and dialogs larger or smaller. Auto follows your system's display scaling; 100% is one screen pixel per point. Document zoom is separate."
                         )),
@@ -353,11 +363,6 @@ impl PreferencesModel for OptionsModel<'_> {
                         b("general.miniToolbar", tl!("Show the mini toolbar when text is selected"), app.ui.mini_toolbar),
                         b("general.darkPage", tl!("Dark page (white text on black)"), app.session.view.dark_mode)
                             .help(tl!("Show documents with their colours inverted, like View › Switch Modes. Saving, printing and PDFs are unchanged.")),
-                        b(
-                            "general.fontDownloadNotice",
-                            tl!("Tell me when a document's missing fonts can be downloaded"),
-                            app.ui.font_download_notice,
-                        ),
                         RowSpec::new("general.defaultApp", "", RowKind::CustomRows)
                             .keywords(tl!("Make WordCraft the default for Word documents…"))
                             .visible(can_default),
@@ -654,9 +659,12 @@ impl PreferencesModel for OptionsModel<'_> {
     }
 
     fn set(&mut self, key: &str, value: PrefValue) {
-        use PrefValue::{Bool, Choice, Float, Int, Text};
+        use PrefValue::{Bool, Choice, Color, Float, Int, Text};
         match (key, value) {
-            ("general.theme", Choice(c)) => self.run("ui.theme", json!({"value": c})),
+            ("general.glassTheme", Choice(c)) => self.run("ui.glassTheme", json!({"value": c})),
+            ("general.glassOpacity", Int(v)) => self.app.ui.glass.opacity = v.clamp(30, 95) as u8,
+            ("general.glassGlow", Int(v)) => self.app.ui.glass.glow = v.clamp(0, 100) as u8,
+            ("general.glassAccent", Color(c)) => self.app.ui.glass.accent = Some(c.with_alpha(255).to_hex()),
             ("general.interfaceSize", Choice(c)) => match c.parse::<u16>() {
                 Ok(percent) => self.run("ui.interfaceSize", json!({"percent": percent})),
                 Err(_) => self.run("ui.interfaceSize", json!({"value": "auto"})),

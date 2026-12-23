@@ -4,11 +4,6 @@ use wordcraft_engine::Session;
 
 use super::*;
 
-/// Aptos is installed on this machine: nothing is missing, so there is nothing to tell.
-fn aptos_installed() -> bool {
-    wordcraft_fonts::FontDb::global().families().iter().any(|f| f.eq_ignore_ascii_case("Aptos"))
-}
-
 /// A document with text in Aptos (which Microsoft gives away) and in a font nobody has,
 /// opened from a file when `opened`.
 fn app(opened: bool) -> WordApp {
@@ -47,61 +42,6 @@ fn shown(h: &egui_kittest::Harness<'static, WordApp>) -> Option<String> {
     h.state().dialog_host.open_dialogs().last().and_then(|d| d.key.clone())
 }
 
-/// The open font box's rows and opt-out.
-fn the_box(h: &egui_kittest::Harness<'static, WordApp>) -> Option<(Vec<Row>, bool)> {
-    h.state().dialog_host.get::<FontBox>().map(|b| (b.fonts.clone(), b.dont_show))
-}
-
-#[test]
-fn an_opened_document_missing_a_downloadable_font_is_told_about_once() {
-    if aptos_installed() {
-        return;
-    }
-    let mut h = harness(app(true));
-    let Some((fonts, dont_show)) = the_box(&h) else { panic!("no box: {:?}", shown(&h)) };
-    // Only the font that can be downloaded, with what it is drawn in and Microsoft's page.
-    assert_eq!(fonts.len(), 1, "{fonts:?}");
-    assert_eq!((fonts[0].font.as_str(), fonts[0].publisher.as_str()), ("Aptos", "Microsoft"));
-    assert!(fonts[0].url.starts_with("https://www.microsoft.com/"), "{}", fonts[0].url);
-    assert!(!fonts[0].shown_as.is_empty() && !fonts[0].shown_as.iter().any(|f| f == "Aptos"), "{:?}", fonts[0].shown_as);
-    assert!(!dont_show);
-    // The box says so: the font, its substitute and publisher, the download, how to add it,
-    // and the opt-out.
-    // The headline counts what can be downloaded, not every font the document is missing.
-    assert!(h.query_by_label("1 missing font can be downloaded").is_some());
-    assert!(h.query_by_label_contains("isn't installed").is_none(), "other fonts may be missing too");
-    // The row names the font: its text and the row that holds it both carry the name, so any number of nodes is fine.
-    assert!(h.query_all_by_label("Aptos").next().is_some());
-    assert!(h.query_by_label(format!("Shown as {} · Microsoft", fonts[0].shown_as.join(", ")).as_str()).is_some());
-    assert!(h.query_by_label_contains("following them is up to you").is_some(), "whose part the licence is");
-    assert!(h.query_by_label_contains("limits who may use it").is_none(), "Aptos has no such limit");
-    assert!(h.query_by_label("Pick the font files:").is_some());
-    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Add Font…").is_some());
-    assert!(h.query_by_label("Don't show this again").is_some());
-    assert!(h.query_by_label(download_notice()).is_none());
-    // Download opens the publisher's page in the browser; nothing is downloaded here.
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Download").click();
-    let mut opened = false;
-    for _ in 0..4 {
-        h.step();
-        opened |= h.output().platform_output.commands.iter().any(|c| matches!(c, egui::OutputCommand::OpenUrl(u) if u.url == fonts[0].url));
-    }
-    assert!(opened, "the page is opened");
-    assert!(h.query_by_label(download_notice()).is_some(), "the dialog confirms the request");
-    assert_eq!(shown(&h).as_deref(), Some("fontDownload"), "and the box stays for the next step");
-    // Closed, it stays closed for this document.
-    // The box's own Close button, below the title bar's.
-    let close =
-        h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Close").max_by(|a, b| a.rect().center().y.total_cmp(&b.rect().center().y));
-    close.expect("a Close button").click();
-    h.run_steps(4);
-    assert_eq!(shown(&h), None);
-    assert!(h.state().ui.font_download_notice, "closing alone keeps the box on");
-    // Closed, it stays closed for this document: the next passes do not bring it back.
-    h.run_steps(4);
-    assert_eq!(shown(&h), None);
-}
-
 #[test]
 fn the_box_comes_up_only_where_the_host_asked_for_it() {
     let mut a = app(true);
@@ -114,52 +54,6 @@ fn the_box_comes_up_only_where_the_host_asked_for_it() {
 fn a_new_document_is_not_told_about() {
     let h = harness(app(false));
     assert_eq!(shown(&h), None, "its fonts are WordCraft's choice");
-}
-
-#[test]
-fn dont_show_this_again_turns_the_box_off() {
-    if aptos_installed() {
-        return;
-    }
-    let mut h = harness(app(true));
-    assert_eq!(shown(&h).as_deref(), Some("fontDownload"));
-    h.get_by_label("Don't show this again").click();
-    h.run_steps(2);
-    assert!(!h.state().ui.font_download_notice, "kept at once");
-    // Saved between runs, and read back.
-    // PLAN: `prefs()` now returns `Prefs` (sh.A13, app-hub's rename of `UiState`)
-    let saved = serde_json::to_value(h.state().prefs()).unwrap();
-    assert_eq!(saved["fontDownloadNotice"], json!(false), "{saved}");
-    // The next opened document isn't told about.
-    let mut a = app(true);
-    a.ui.font_download_notice = false;
-    let h = harness(a);
-    assert_eq!(shown(&h), None);
-}
-
-#[test]
-fn the_box_waits_for_an_open_dialog_and_can_be_opened_by_hand() {
-    if aptos_installed() {
-        return;
-    }
-    let mut a = app(true);
-    let ctx = egui::Context::default();
-    crate::dialogs::open(&mut a, "wordCount", &json!({}));
-    let mut h = harness(a);
-    assert_eq!(shown(&h).as_deref(), Some("wordCount"), "the open dialog stays");
-    crate::dialogs::host::close_all(h.state_mut(), &ctx);
-    h.run_steps(3);
-    assert_eq!(shown(&h).as_deref(), Some("fontDownload"), "then the box");
-    crate::dialogs::host::close_all(h.state_mut(), &ctx);
-    h.run_steps(3);
-    assert_eq!(shown(&h), None);
-    // The status bar's menu (`ui.dialog`) opens it again, even with the box turned off.
-    h.state_mut().ui.font_download_notice = false;
-    h.state_mut().run("ui.dialog", json!({"name": "fontDownload"})).unwrap();
-    h.run_steps(2);
-    let Some((fonts, dont_show)) = the_box(&h) else { panic!("no box") };
-    assert_eq!(fonts.len(), 1);
-    assert!(dont_show, "the box shows the setting");
 }
 
 #[test]

@@ -261,6 +261,7 @@ impl From<Animations> for String {
 }
 
 // owed by ribbon batch 2 (S-L348): the base items, until their readers port. Local items above shadow them.
+pub mod glass;
 mod legacy;
 #[allow(unused_imports)]
 pub use legacy::*;
