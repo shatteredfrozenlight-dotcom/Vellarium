@@ -5,9 +5,7 @@
 
 use std::borrow::Cow;
 
-use craft::ui::patterns::form_dialogs::{
-    AboutInfo, AboutLayout, AboutTab, Contributor as ContributorCredit, Credits, HostedAbout, ModelCredit,
-};
+use craft::ui::patterns::form_dialogs::{AboutInfo, AboutLayout, AboutTab, Contributor as ContributorCredit, Credits, HostedAbout, ModelCredit};
 
 use crate::language_packs::language_data_tab;
 
@@ -102,11 +100,13 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
 fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) -> AboutInfo {
     let (name, blurb, version) = about_text(identity, commit);
     if identity == crate::os_window::LaunchIdentity::NightlyV1 {
-        return AboutInfo::new(name, blurb, version)
-            .built_with("Vellarium is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
+        return AboutInfo::new(name, blurb, version).built_with(
+            "Vellarium is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string(),
+        );
     }
-    AboutInfo::new(name, blurb, version)
-        .built_with(tl!("Vellarium is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
+    AboutInfo::new(name, blurb, version).built_with(
+        tl!("Vellarium is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string(),
+    )
 }
 
 /// The About dialog opened on `tab`, with the Language data tab after Models (`AboutTab::App(0)`). The name

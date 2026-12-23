@@ -5,8 +5,9 @@ lock and auto-lock, passphrase change, glass themes, Print Preview pane, export 
 
 Next, roughly in order:
 
-1. **Confinement.** Done: the bubblewrap sandbox (no network; only the vault and the folders you list).
-   Next: an AppArmor profile, and a system-call filter (seccomp) for the sandbox.
+1. **Confinement.** Done: the bubblewrap sandbox (no network; only the vault and the folders you list)
+   with a system-call filter. The AppArmor profile is written and compiles; next it needs a run on a
+   real AppArmor system in complain mode before blocking is turned on.
 2. **Plaintext leaks.** Check printing, the clipboard and temporary files for unencrypted copies.
 3. **Unlocking.** Optional security key (FIDO2) unlock.
 4. **Spell check** languages bundled, since Vellarium can't download them.

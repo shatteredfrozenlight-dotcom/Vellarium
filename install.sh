@@ -54,7 +54,7 @@ set +e
 MEM=$(free -m | awk '/^Mem:/{print $7}'); CPUS=$(nproc); J=$(( ${MEM:-2000} / 1800 ))
 [ "$J" -lt 1 ] && J=1; [ "$J" -gt "$CPUS" ] && J=$CPUS
 LOG="$DIR/target/vellarium-build.log"; mkdir -p "$DIR/target"
-build(){ { cargo build --release -p wordcraft -j "$1" 2>&1; echo $? > "$DIR/target/.vellarium-status"; } | tee "$LOG"; ST=$(cat "$DIR/target/.vellarium-status"); }
+build(){ { cargo build --release -p wordcraft -p vellarium-seccomp -j "$1" 2>&1; echo $? > "$DIR/target/.vellarium-status"; } | tee "$LOG"; ST=$(cat "$DIR/target/.vellarium-status"); }
 say "Building with $J job(s). The first build takes a while; the last step sits quiet for some minutes."
 build "$J"
 if [ "$ST" != 0 ] && [ "$J" -gt 1 ] && grep -qiE 'signal: 9|Killed|out of memory' "$LOG"; then

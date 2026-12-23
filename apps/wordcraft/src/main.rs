@@ -12,8 +12,6 @@
 #![cfg_attr(all(target_os = "windows", not(debug_assertions)), windows_subsystem = "windows")]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-#[cfg(target_os = "linux")]
-mod unlock;
 mod appimage_env;
 #[cfg(test)]
 mod build_channel;
@@ -29,6 +27,8 @@ mod primary;
 mod process_identity;
 mod profile_root;
 mod region;
+#[cfg(target_os = "linux")]
+mod unlock;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};

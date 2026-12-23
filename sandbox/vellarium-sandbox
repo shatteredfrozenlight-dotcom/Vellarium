@@ -10,6 +10,9 @@
 #       - the folders listed in    ~/.config/vellarium/folders   (you choose; see below)
 #     So no ~/.ssh, no browser profiles, no other documents.
 #   * The app can't change its own program file or this folder list: neither is writable inside.
+#   * A system-call filter (seccomp, from vellarium-seccomp) refuses kernel features a word processor
+#     never uses: debugging other processes, modules, mounts, namespaces, keyrings, BPF, io_uring,
+#     network sockets, terminal keystroke injection. No new user namespaces can be made either.
 #   * System folders are read-only, /tmp is private and in memory, other processes are invisible,
 #     and the app can't gain privileges (no capabilities, no setuid).
 #   * No desktop message bus (D-Bus): the file dialog is Vellarium's own, which can only see the
@@ -51,7 +54,7 @@ command -v bwrap >/dev/null 2>&1 || {
 }
 
 if [ "${1:-}" = "--check" ]; then
-  exec bwrap --unshare-all --die-with-parent --ro-bind /usr /usr \
+  exec bwrap --unshare-all --unshare-user --disable-userns --die-with-parent --ro-bind /usr /usr \
     --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 /usr/bin/true
 fi
 
@@ -129,7 +132,7 @@ done
 
 # --- The command line, in order: fixed sandbox, then the shares, then the program and its files ---
 set -- \
-  --unshare-all --die-with-parent --new-session --cap-drop ALL \
+  --unshare-all --unshare-user --disable-userns --die-with-parent --new-session --cap-drop ALL \
   --hostname vellarium \
   --clearenv \
   --setenv HOME "$HOME" --setenv USER "${USER:-$(id -un)}" --setenv PATH /usr/bin:/bin \
@@ -168,6 +171,17 @@ while IFS= read -r a; do set -- "$@" "$a"; done < "$EXTRA"
   set -- "$@" --ro-bind "$XDG_RUNTIME_DIR/speech-dispatcher" "$XDG_RUNTIME_DIR/speech-dispatcher"
 set -- "$@" --chdir "$HOME" /run/vellarium/vellarium
 while IFS= read -r a; do set -- "$@" "$a"; done < "$ARGS_FILE"
+
+# --- System-call filter (seccomp), written fresh for this computer by vellarium-seccomp ---
+FILTER_TOOL="${VELLARIUM_SECCOMP:-$(dirname "$BIN")/vellarium-seccomp}"
+FILTER=$(mktemp)
+if [ -x "$FILTER_TOOL" ] && "$FILTER_TOOL" > "$FILTER" && [ -s "$FILTER" ]; then
+  exec 3< "$FILTER"
+  set -- --seccomp 3 "$@"
+else
+  echo "vellarium-seccomp: no system-call filter (couldn't run $FILTER_TOOL); the rest of the sandbox still applies" >&2
+fi
+rm -f "$FILTER"
 
 [ -n "${VELLARIUM_SANDBOX_DEBUG:-}" ] && printf '%s\n' "$@" >&2
 rm -f "$ARGS_FILE" "$EXTRA" "$DISPLAY_ARGS" "$ENV_ARGS"

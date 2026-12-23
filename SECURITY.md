@@ -38,10 +38,19 @@ https://github.com/storytold/wordcraft/security.
   the vault, settings, fonts and the folders in `~/.config/vellarium/folders` (which the app can't change,
   and which refuses your whole home, folders above it and the settings folders); read-only system
   folders and program file; private `/tmp`; no capabilities, no new privileges, no other processes; a
-  cleared environment; no D-Bus. Printing goes through the CUPS socket and Read Aloud through the speech
+  cleared environment; no D-Bus; no new user namespaces. Printing goes through the CUPS socket and Read Aloud through the speech
   service socket, when present. On Ubuntu 24.04-based systems that restrict user namespaces, the
   installer offers Ubuntu's own `bwrap-userns-restrict` AppArmor profile; without it the sandbox can't
   start and the installer says so.
+
+- **System-call filter** (`crates/vellarium-seccomp`, installed by the sandbox): refuses debugging other
+  processes, kernel modules, mounts and namespaces, keyrings, BPF, performance counters, io_uring, clock
+  and host-name changes, terminal keystroke injection, unusual execution domains, and every socket but
+  local Unix and netlink. Its test runs the filter in bubblewrap and checks both sides.
+- **AppArmor profile** (`sandbox/apparmor/`, optional): no IP networking, files limited to the vault,
+  settings, cache and shared folders, and only the printing and speech helpers may run. It applies
+  however the program starts. It has been compiled but not yet run on a real AppArmor kernel, so it
+  installs in complain mode (logging only) until you turn on blocking.
 
 ## Known limits
 
@@ -56,7 +65,7 @@ Be clear about what this does **not** protect against:
 - **Importers are the riskiest code.** Opening an untrusted Word, OpenDocument or RTF file exercises large
   parsers. Rust's memory safety removes whole classes of bugs, but not all. The sandbox limits what a bad
   document could reach; it can still read and change the vault and the folders you share, and use the
-  display. The sandbox has no system-call filter (seccomp) yet, so it relies on the kernel's namespaces.
+  display. The system-call filter narrows what it can ask the kernel for.
 - **Running the program directly** (`target/release/wordcraft`) skips the sandbox. The menu entry and the
   `vellarium` command use it.
 - **No independent review yet.** The encryption design and its use haven't been audited by a third party.

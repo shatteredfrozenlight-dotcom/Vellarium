@@ -234,4 +234,3 @@ pub(crate) fn hand_off_link(app: &mut WordApp, ctx: &egui::Context, url: String)
     ctx.copy_text(url);
     app.status(tl!("Link copied. This app never opens a web browser: paste the link into one yourself if you trust it."));
 }
-

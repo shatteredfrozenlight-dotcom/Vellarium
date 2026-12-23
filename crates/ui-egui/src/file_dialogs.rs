@@ -24,8 +24,28 @@ const MAX_FONTS_PER_PICK: usize = 2000;
 
 /// Picture suffixes shared by native/web choosers, drop dispatch and copied-file paste.
 pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "wmf", "emf"];
-const DOCUMENTS: &[&str] =
-    &["vellarium", "docx", "docm", "dotx", "dotm", "doc", "dot", "odt", "ott", "fodt", "rtf", "txt", "md", "html", "htm", "mht", "mhtml", "tex", "json", "xml"];
+const DOCUMENTS: &[&str] = &[
+    "vellarium",
+    "docx",
+    "docm",
+    "dotx",
+    "dotm",
+    "doc",
+    "dot",
+    "odt",
+    "ott",
+    "fodt",
+    "rtf",
+    "txt",
+    "md",
+    "html",
+    "htm",
+    "mht",
+    "mhtml",
+    "tex",
+    "json",
+    "xml",
+];
 
 /// The file types Open offers, as (label, extensions; `*` is any file): pictures for Insert/Change
 /// Picture, recipient lists for Select Recipients › Use an Existing List…, documents otherwise.
@@ -60,6 +80,24 @@ fn vault_folder() -> Option<std::path::PathBuf> {
     wordcraft_engine::vault::default_folder()
 }
 
+/// The user's Documents folder, where exports start when no default location is set.
+#[cfg(not(target_arch = "wasm32"))]
+fn documents_folder() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").filter(|h| !h.is_empty())?;
+    Some(std::path::PathBuf::from(home).join("Documents")).filter(|d| d.is_dir())
+}
+
+/// Where a dialog starts when nothing else names a folder: documents in the vault, but exports (readable
+/// copies to share) in Documents, never in the vault, which should hold only sealed files.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn fallback_folder(
+    purpose: &str,
+    vault: impl FnOnce() -> Option<std::path::PathBuf>,
+    documents: impl FnOnce() -> Option<std::path::PathBuf>,
+) -> Option<std::path::PathBuf> {
+    if purpose == "export" { documents() } else { vault() }
+}
+
 pub(crate) fn with_default_folder(req: PickRequest, saved: Option<&str>, has_path: bool) -> PickRequest {
     let applies = match (req.kind, req.purpose.as_str()) {
         (PickKind::Open, "document") => true,
@@ -69,7 +107,7 @@ pub(crate) fn with_default_folder(req: PickRequest, saved: Option<&str>, has_pat
     if applies
         && req.directory.is_none()
         && req.default_directory.is_none()
-        && let Some(folder) = usable_default_location(saved).or_else(vault_folder)
+        && let Some(folder) = usable_default_location(saved).or_else(|| fallback_folder(&req.purpose, vault_folder, documents_folder))
     {
         return req.default_directory(folder);
     }

@@ -55,10 +55,7 @@ pub(crate) fn command_enabled(app: &WordApp, id: &str) -> bool {
 
 /// The interface commands whose enabled state depends on app state (`gate`): each has a catalog
 /// entry without a chord and a command state, so bound controls resolve them like any command.
-const GATED_UI_COMMANDS: &[(&str, &str)] = &[
-    ("ui.crop", "Crop"),
-    ("ui.linkTextBox", "Link Text Box"),
-];
+const GATED_UI_COMMANDS: &[(&str, &str)] = &[("ui.crop", "Crop"), ("ui.linkTextBox", "Link Text Box")];
 
 /// Word feature catalog entries whose command is not yet registered in `registry`: each gets a
 /// catalog entry with its ribbon path and no default chord, plus a disabled state until an engine

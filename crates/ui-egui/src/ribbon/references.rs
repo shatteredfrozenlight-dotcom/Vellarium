@@ -183,4 +183,3 @@ pub(super) fn references(row: &mut RibbonRow<'_>, app: &mut WordApp) {
         });
     });
 }
-

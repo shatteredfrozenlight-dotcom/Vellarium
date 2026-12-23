@@ -1,0 +1,90 @@
+# AppArmor profile for Vellarium: a second, kernel-enforced layer under the bubblewrap sandbox.
+#
+# It applies to the program however it's started: inside the sandbox (/run/vellarium/vellarium), from
+# /opt, or straight from a build folder (…/target/release/wordcraft). What it allows:
+#   * no IP networking at all (local Unix sockets and kernel netlink only);
+#   * reading system files and fonts; using the display and the graphics card;
+#   * reading and writing only the vault, Vellarium's settings and cache, and the folders listed in
+#     ~/.config/vellarium/folders (written to local/vellarium by vellarium-apparmor);
+#   * running only the helpers it needs: printing (lp, lpstat, lpoptions), the speech service,
+#     gsettings, ldconfig and fc-cache, all under this same profile.
+#
+# Install with sandbox/apparmor/vellarium-apparmor (it starts in complain mode, which only logs).
+
+abi <abi/4.0>,
+
+include <tunables/global>
+
+profile vellarium /{run/vellarium/vellarium,opt/vellarium/bin/vellarium,home/*/**/target/release/wordcraft,root/**/target/release/wordcraft} flags=(attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/fonts>
+  include <abstractions/X>
+  include <abstractions/wayland>
+  include <abstractions/mesa>
+  include <abstractions/vulkan>
+  include <abstractions/dri-common>
+  include <abstractions/freedesktop.org>
+  include <abstractions/user-tmp>
+
+  # ---- Network: none ----
+  network unix,
+  network netlink raw,
+  audit deny network inet,
+  audit deny network inet6,
+  audit deny network raw,
+  audit deny network packet,
+
+  # ---- No privileges, no reaching into other processes ----
+  audit deny capability,
+  deny ptrace,
+  signal (send, receive) peer=vellarium,
+  unix peer=(label=vellarium),
+
+  # ---- Desktop message bus: the session bus (file chooser portal outside the sandbox); not the system bus ----
+  dbus bus=session,
+  audit deny dbus bus=system,
+
+  # ---- The program, and the helpers it runs (inheriting this profile) ----
+  /run/vellarium/vellarium mrix,
+  /opt/vellarium/bin/** mrix,
+  owner @{HOME}/**/target/release/wordcraft mrix,
+  /{usr/,}bin/{lp,lpstat,lpoptions,gsettings,fc-cache,speech-dispatcher,sh,dash} mrix,
+  /{usr/,}sbin/ldconfig{,.real} mrix,
+  /usr/lib/@{multiarch}/speech-dispatcher-modules/* mrix,
+
+  # ---- System files, read-only ----
+  /usr/** mr,
+  /etc/** r,
+  /sys/** r,
+  @{PROC}/** r,
+  owner @{PROC}/@{pid}/** rw,
+  /dev/dri/* rw,
+  /dev/shm/** rwk,
+  /run/cups/cups.sock rw,
+  /run/vellarium/** r,
+  owner /run/user/@{uid}/** rw,
+
+  # ---- Vellarium's own files ----
+  owner @{HOME}/.local/share/vellarium/ rw,
+  owner @{HOME}/.local/share/vellarium/** rwk,
+  owner @{HOME}/.config/wordcraft/ rw,
+  owner @{HOME}/.config/wordcraft/** rwkl,
+  owner @{HOME}/.cache/ rw,
+  owner @{HOME}/.cache/** rwk,
+  owner @{HOME}/ r,
+  owner @{HOME}/.config/vellarium/folders r,
+  owner @{HOME}/.config/{dconf,gtk-3.0,fontconfig}/** r,
+  owner @{HOME}/.local/share/fonts/** r,
+  owner @{HOME}/.fonts/** r,
+  owner @{HOME}/.Xauthority r,
+
+  # ---- Off limits, whatever else allows (logged when tried) ----
+  audit deny @{HOME}/.ssh/** rwklx,
+  audit deny @{HOME}/.gnupg/** rwklx,
+  audit deny @{HOME}/.mozilla/** rwklx,
+  audit deny @{HOME}/.config/vellarium/folders w,
+  audit deny /etc/shadow r,
+
+  # ---- The folders you share (generated from ~/.config/vellarium/folders) ----
+  include if exists <local/vellarium>
+}

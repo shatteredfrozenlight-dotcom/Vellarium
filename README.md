@@ -38,7 +38,9 @@ in the app can't reach much:
   the folders you list in `~/.config/vellarium/folders`: at first `~/Documents` (read and write) and
   `~/Downloads` (read only). Add a line such as `rw ~/Writing` to share another folder, then restart.
 - The app can't change that list or its own program file, gains no privileges, and can't see other
-  programs.
+  programs. A system-call filter (seccomp) also shuts off kernel features a word processor never uses.
+- Optional second layer: an AppArmor profile, which the kernel enforces however the app is started
+  (`sandbox/apparmor/vellarium-apparmor`; see [sandbox/README.md](sandbox/README.md)).
 - The file dialog is Vellarium's own, showing only those folders. Screen readers and "Open with another
   app" don't work inside the sandbox yet.
 
@@ -104,8 +106,7 @@ from inside Vellarium.
 - File *names* in the vault folder, which aren't encrypted (their contents are).
 - Printing and the clipboard, which go through the system as usual.
 - Bugs in the document importers. Opening an untrusted Word file is the riskiest thing a word processor does.
-  The sandbox limits what a bad file could reach to the vault and the folders you share; an AppArmor
-  profile is the next planned layer.
+  The sandbox limits what a bad file could reach to the vault and the folders you share.
 
 See [SECURITY.md](SECURITY.md) for details and how to report a problem.
 

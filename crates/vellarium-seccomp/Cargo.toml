@@ -1,0 +1,15 @@
+[package]
+name = "vellarium-seccomp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Writes the system-call filter that Vellarium's sandbox installs (classic BPF for bubblewrap's --seccomp)."
+
+[dependencies]
+seccompiler = "0.5"
+libc = "0.2"
+
+[lints]
+workspace = true

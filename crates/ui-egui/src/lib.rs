@@ -393,7 +393,6 @@ pub enum VaultRequest {
     ChangePassphrase,
 }
 
-
 /// Settings saved before #838 kept the measurement unit as `editing.units`, which defaulted to
 /// inches; it now lives in `editing.measurementUnits`, and no value there follows the region. A
 /// unit other than inches under the old key was the user's own choice, so it carries over (an

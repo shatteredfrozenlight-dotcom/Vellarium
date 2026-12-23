@@ -85,7 +85,11 @@ impl KdfParams {
         let ok = (MIN_M_COST_KIB..=MAX_M_COST_KIB).contains(&self.m_cost_kib)
             && (1..=MAX_T_COST).contains(&self.t_cost)
             && (1..=MAX_P_COST).contains(&self.p_cost);
-        if ok { Ok(()) } else { Err(CryptError::BadParams) }
+        if ok {
+            Ok(())
+        } else {
+            Err(CryptError::BadParams)
+        }
     }
 }
 
@@ -171,17 +175,15 @@ fn seal(mk: &[u8; KEY_LEN], salt: &[u8; SALT_LEN], params: KdfParams, plaintext:
     let header = header_bytes(salt, params);
 
     let wrap_nonce: [u8; NONCE_LEN] = random_bytes();
-    let wrapped_fk = aead(mk)
-        .encrypt(XNonce::from_slice(&wrap_nonce), Payload { msg: fk.as_slice(), aad: &header })
-        .map_err(|_| CryptError::DecryptFailed)?;
+    let wrapped_fk =
+        aead(mk).encrypt(XNonce::from_slice(&wrap_nonce), Payload { msg: fk.as_slice(), aad: &header }).map_err(|_| CryptError::DecryptFailed)?;
 
     let body_nonce: [u8; NONCE_LEN] = random_bytes();
     let mut body_aad = header.clone();
     body_aad.extend_from_slice(&wrap_nonce);
     body_aad.extend_from_slice(&wrapped_fk);
-    let ciphertext = aead(&fk)
-        .encrypt(XNonce::from_slice(&body_nonce), Payload { msg: plaintext, aad: &body_aad })
-        .map_err(|_| CryptError::DecryptFailed)?;
+    let ciphertext =
+        aead(&fk).encrypt(XNonce::from_slice(&body_nonce), Payload { msg: plaintext, aad: &body_aad }).map_err(|_| CryptError::DecryptFailed)?;
 
     let mut out = header;
     out.extend_from_slice(&wrap_nonce);
@@ -237,9 +239,7 @@ fn parse(blob: &[u8]) -> Result<Parsed<'_>, CryptError> {
 fn open_with_master(mk: &[u8; KEY_LEN], p: &Parsed<'_>) -> Result<Zeroizing<Vec<u8>>, CryptError> {
     // Unwrap FK. The decrypted Vec is wrapped immediately so it is wiped on drop.
     let fk_vec = Zeroizing::new(
-        aead(mk)
-            .decrypt(XNonce::from_slice(p.wrap_nonce), Payload { msg: p.wrapped_fk, aad: &p.header })
-            .map_err(|_| CryptError::DecryptFailed)?,
+        aead(mk).decrypt(XNonce::from_slice(p.wrap_nonce), Payload { msg: p.wrapped_fk, aad: &p.header }).map_err(|_| CryptError::DecryptFailed)?,
     );
     if fk_vec.len() != KEY_LEN {
         return Err(CryptError::DecryptFailed);
@@ -250,9 +250,8 @@ fn open_with_master(mk: &[u8; KEY_LEN], p: &Parsed<'_>) -> Result<Zeroizing<Vec<
     let mut body_aad = p.header.clone();
     body_aad.extend_from_slice(p.wrap_nonce);
     body_aad.extend_from_slice(p.wrapped_fk);
-    let pt = aead(&fk)
-        .decrypt(XNonce::from_slice(p.body_nonce), Payload { msg: p.ciphertext, aad: &body_aad })
-        .map_err(|_| CryptError::DecryptFailed)?;
+    let pt =
+        aead(&fk).decrypt(XNonce::from_slice(p.body_nonce), Payload { msg: p.ciphertext, aad: &body_aad }).map_err(|_| CryptError::DecryptFailed)?;
     Ok(Zeroizing::new(pt))
 }
 
@@ -275,9 +274,8 @@ fn wrap_aad(salt: &[u8; SALT_LEN], params: KdfParams) -> Vec<u8> {
 /// Wrap a master key under a passphrase-derived key-encryption key (KEK).
 fn wrap_master(kek: &[u8; KEY_LEN], mk: &[u8; KEY_LEN], salt: &[u8; SALT_LEN], params: KdfParams) -> Result<Vec<u8>, CryptError> {
     let nonce: [u8; NONCE_LEN] = random_bytes();
-    let ct = aead(kek)
-        .encrypt(XNonce::from_slice(&nonce), Payload { msg: mk, aad: &wrap_aad(salt, params) })
-        .map_err(|_| CryptError::DecryptFailed)?;
+    let ct =
+        aead(kek).encrypt(XNonce::from_slice(&nonce), Payload { msg: mk, aad: &wrap_aad(salt, params) }).map_err(|_| CryptError::DecryptFailed)?;
     let mut out = nonce.to_vec();
     out.extend_from_slice(&ct);
     Ok(out)
@@ -506,8 +504,8 @@ mod tests {
     fn params_bounded_on_both_sides() {
         // Was: no upper bound — a crafted header could demand 1,000,000 passes or 4 GiB.
         let cases = [
-            KdfParams { m_cost_kib: 64, t_cost: 1, p_cost: 1 },                 // too weak
-            KdfParams { m_cost_kib: 4 * 1024 * 1024, t_cost: 1, p_cost: 1 },    // 4 GiB
+            KdfParams { m_cost_kib: 64, t_cost: 1, p_cost: 1 },                     // too weak
+            KdfParams { m_cost_kib: 4 * 1024 * 1024, t_cost: 1, p_cost: 1 },        // 4 GiB
             KdfParams { m_cost_kib: MIN_M_COST_KIB, t_cost: 1_000_000, p_cost: 1 }, // hours
             KdfParams { m_cost_kib: MIN_M_COST_KIB, t_cost: 1, p_cost: 0 },
         ];

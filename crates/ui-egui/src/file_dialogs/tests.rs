@@ -1183,6 +1183,18 @@ fn the_default_folder_fills_only_what_names_no_folder() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A readable export never starts in the vault: with no folder named it starts in Documents, and with
+/// no Documents folder the dialog's own default stands. Documents still start in the vault.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn exports_start_outside_the_vault() {
+    let vault = || Some(std::path::PathBuf::from("/home/u/.local/share/vellarium/vault"));
+    let documents = || Some(std::path::PathBuf::from("/home/u/Documents"));
+    assert_eq!(fallback_folder("export", vault, documents), documents());
+    assert_eq!(fallback_folder("export", vault, || None), None, "never falls back to the vault");
+    assert_eq!(fallback_folder("document", vault, documents), vault());
+}
+
 /// The saved folder is checked again at use: only a full local path to a folder that exists.
 #[cfg(not(target_arch = "wasm32"))]
 #[test]

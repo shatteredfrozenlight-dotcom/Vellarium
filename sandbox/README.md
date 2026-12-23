@@ -13,3 +13,23 @@ the top of the script; [SECURITY.md](../SECURITY.md) has the summary.
 
 Files opened from the file manager must be in the vault or a shared folder; anything else isn't visible
 inside the sandbox.
+
+## System-call filter
+
+`vellarium-seccomp` (built by `install.sh`, next to the program) writes the filter each time the
+sandbox starts; the list and the reasons are at the top of `crates/vellarium-seccomp/src/main.rs`. If it
+can't run, the sandbox starts without the filter and says so on the terminal.
+
+## AppArmor (optional second layer)
+
+`apparmor/vellarium` confines the program itself, so it holds even if someone runs
+`target/release/wordcraft` directly. Install it with:
+
+```sh
+sandbox/apparmor/vellarium-apparmor            # complain mode: logs, blocks nothing
+sandbox/apparmor/vellarium-apparmor --log      # after some normal use: anything it would have blocked
+sandbox/apparmor/vellarium-apparmor --enforce  # when the log stays empty
+```
+
+Run it again after editing your folder list. `--status` shows whether it's loaded; `--remove` takes it
+away.

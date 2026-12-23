@@ -326,10 +326,7 @@ fn side_menu(ui: &mut Ui, band: f32, current: &str, has_document: bool, choice: 
 fn footer_links(ui: &mut Ui, choice: &MenuChoice) {
     // Vellarium's vault: lock now (the key is wiped) and change the passphrase.
     let _ = menu_button("Lock Vellarium", IconId::new("darkMode")).id_salt("backstage-lock").command(CommandRef::new("ui.lockVault")).show(ui);
-    let _ = menu_button("Passphrase", IconId::new("user"))
-        .id_salt("backstage-passphrase")
-        .command(CommandRef::new("ui.changePassphrase"))
-        .show(ui);
+    let _ = menu_button("Passphrase", IconId::new("user")).id_salt("backstage-passphrase").command(CommandRef::new("ui.changePassphrase")).show(ui);
     if clicked(&menu_button("About", IconId::new("railAbout")).id_salt("backstage-about").show(ui)) {
         choice.about.set(true);
     }
