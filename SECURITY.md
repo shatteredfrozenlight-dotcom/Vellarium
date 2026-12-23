@@ -1,26 +1,60 @@
-# Security policy
+# Security
 
 ## Reporting a vulnerability
 
 Please report security problems privately through GitHub:
-**[Report a vulnerability](https://github.com/storytold/wordcraft/security/advisories/new)**
+**[Report a vulnerability](https://github.com/shatteredfrozenlight-dotcom/Vellum/security/advisories/new)**
 (Security tab › Advisories › Report a vulnerability).
 
-Don't open a public issue or pull request for a vulnerability until a fix is released.
+Please don't open a public issue for a vulnerability until a fix is released. Useful to include: the
+commit you built, your distribution, what an attacker can do and what they need (a crafted document,
+access to your account…), and steps or a sample file that reproduce it.
 
-Useful to include:
-- the WordCraft version or commit, and the platform (macOS, Windows, Linux, BSD, web);
-- what an attacker can do, and what they need (a crafted document, MCP or control-channel access, a local account…);
-- steps or a sample file that reproduce it.
+If the problem is in WordCraft code Vellum hasn't changed, please also tell the WordCraft project:
+https://github.com/storytold/wordcraft/security.
 
-We'll acknowledge the report, keep you updated while we work on a fix, and credit you in the advisory unless you'd rather not be named.
+## How Vellum is built to be safe
 
-## Supported versions
+- **Memory-safe language.** Vellum is Rust, and the whole workspace forbids `unsafe` code
+  (`unsafe_code = "forbid"`). Dependencies may contain unsafe code; C and C++ are used for text shaping
+  (HarfBuzz) and a few system libraries.
+- **No network code.** The updater, downloads, Zotero, the AI-agent link and the remote-control server
+  are removed from the build. The font store is vendored without its HTTP client. `cargo deny check bans`
+  fails if `ureq`, `rustls`, `reqwest`, `hyper`, `tokio`, `openssl` or similar come back. Vellum can't
+  open a web browser (eframe's `links` feature is off). Read Aloud uses Speech Dispatcher's Unix socket
+  only, never TCP.
+- **Encryption at rest** (`crates/vellum-crypt`, `crates/engine/src/vault.rs`):
+  - Argon2id (64 MiB, 3 passes; parameters are bounded when read back) derives a key that unwraps a
+    random 256-bit master key. The passphrase is never stored.
+  - Each `.vellum` file has its own random key, sealed under the master key; the document is encrypted
+    with XChaCha20-Poly1305. Any change to a file makes it fail to open.
+  - Encryption happens in memory before the file is written; decryption happens in
+    memory, and plaintext buffers are wiped when dropped.
+  - Crash-recovery copies are sealed the same way.
+  - Locking (by hand or after the idle time) wipes the key and covers the window.
+  - The vault folder and its key file are owner-only (0700 / 0600).
 
-Fixes go into `main` and ship in the next release. Older releases don't get backported fixes.
+## Known limits
 
-## Scope
+Be clear about what this does **not** protect against:
 
-In scope: anything that lets a document, file, command, MCP or control-channel request, or network response read or write files it shouldn't, run code, leak data, or crash WordCraft and lose the user's work.
+- **Malware running as you while Vellum is unlocked** can read the screen, the keyboard and memory.
+  Encryption at rest can't help there.
+- **Exports are plain files.** `.docx`, `.odt`, PDF and the other share formats are unencrypted by design.
+- **File names in the vault folder are visible**; only their contents are encrypted. Locking hides the
+  document's name in the window title.
+- **Printing and the clipboard** go through the system as usual.
+- **Importers are the riskiest code.** Opening an untrusted Word, OpenDocument or RTF file exercises large
+  parsers. Rust's memory safety removes whole classes of bugs, but not all. Running Vellum under the
+  sandbox wrapper and AppArmor profile (planned) limits what a bad document could reach.
+- **No independent review yet.** The encryption design and its use haven't been audited by a third party.
+- **There is no passphrase recovery.** A forgotten passphrase means the documents are gone.
 
-Crashes from hostile input count, because WordCraft treats every panic as a bug (see [Never crash](AGENTS.md)).
+## Checking it yourself
+
+```sh
+cargo deny check bans sources licenses                    # no network crates, allowed licences
+cargo test -p wordcraft-engine --lib vault:: recovery::  # vault and sealed-recovery tests
+cargo test -p vellum-crypt                                # the encryption crate's own tests
+strace -f -e trace=socket,connect -o net.txt target/release/wordcraft   # then: grep AF_INET net.txt
+```

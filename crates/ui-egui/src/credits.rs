@@ -81,7 +81,7 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
             let commit = commit.filter(|value| !value.is_empty()).unwrap_or("unavailable");
             (
                 crate::os_window::name_for(identity).to_string(),
-                "A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the ArtCraft team.".to_string(),
+                "An offline, encrypted word processor. Free and open source, written in Rust.\nBased on WordCraft by the ArtCraft team.".to_string(),
                 format!("{version}\nCommit: {commit}"),
             )
         }
@@ -91,7 +91,7 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
             let version = crate::i18n::fmt(tl!("{version} ({build})"), &[("version", env!("CARGO_PKG_VERSION")), ("build", build)]);
             (
                 tl!("Vellum").to_string(),
-                tl!("A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the ArtCraft team.")
+                tl!("An offline, encrypted word processor. Free and open source, written in Rust.\nBased on WordCraft by the ArtCraft team.")
                     .to_string(),
                 version.to_string(),
             )
