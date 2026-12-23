@@ -2369,7 +2369,6 @@ dependencies = [
 [[package]]
 name = "craft-ui-patterns"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=823197fcff9ec689f6e09abca9d6976f64f06f84#823197fcff9ec689f6e09abca9d6976f64f06f84"
 dependencies = [
  "craft-behavior",
  "craft-host",

@@ -231,6 +231,21 @@ fn unlabelled_choice(ui: &mut Ui, label: &str, salt: &str, current: &mut String,
     }
 }
 
+/// The Print Preview pane beside the document: the same sheet as File › Print, with its paging and
+/// zoom, at the pane's width. The pane area scrolls its body, so the preview takes a sheet's height
+/// for that width, plus its bar.
+pub(crate) fn preview_pane(app: &mut WordApp, ui: &mut Ui) {
+    let mut cache = app.print.layout.take();
+    let lay = layout_of(app, &mut cache);
+    app.print.layout = cache;
+    let width = ui.available_width().max(160.0);
+    let size = egui::vec2(width, width * 1.32 + 56.0);
+    ui.allocate_ui(size, |ui| {
+        ui.set_min_size(size);
+        preview::show(app, ui, &lay);
+    });
+}
+
 /// The Print page: settings on the left, the preview on the right.
 pub fn show(app: &mut WordApp, ui: &mut Ui) {
     let mut cache = app.print.layout.take();

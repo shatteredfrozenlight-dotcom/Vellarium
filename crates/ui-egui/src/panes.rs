@@ -56,6 +56,8 @@ pub enum Pane {
     RestrictEditing,
     Proofing,
     Comments,
+    /// The printed sheet, live, beside the document (View › Print Preview, or Preview at the ribbon's end).
+    PrintPreview,
 }
 
 impl Pane {
@@ -72,6 +74,7 @@ impl Pane {
             Self::RestrictEditing => "Restrict Editing",
             Self::Proofing => "Proofing",
             Self::Comments => "Comments",
+            Self::PrintPreview => "Print Preview",
         }
     }
 
@@ -90,6 +93,7 @@ impl Pane {
             Self::RestrictEditing => (PaneEdge::End, 270.0),
             Self::Proofing => (PaneEdge::End, 400.0),
             Self::Comments => (PaneEdge::End, 290.0),
+            Self::PrintPreview => (PaneEdge::End, 360.0),
         }
     }
 
@@ -123,10 +127,11 @@ impl Pane {
             Self::RestrictEditing => "restrictEditing",
             Self::Proofing => "proofing",
             Self::Comments => "comments",
+            Self::PrintPreview => "printPreview",
         }
     }
 
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 12] = [
         Self::SmartArtText,
         Self::Navigation,
         Self::Clipboard,
@@ -138,6 +143,7 @@ impl Pane {
         Self::RestrictEditing,
         Self::Proofing,
         Self::Comments,
+        Self::PrintPreview,
     ];
 
     fn from_key(key: &str) -> Option<Self> {
@@ -156,6 +162,7 @@ impl Pane {
             Self::AltText => Some("view.altTextPane"),
             Self::FormatShape => Some("view.formatShapePane"),
             Self::Comments => Some("view.commentsPane"),
+            Self::PrintPreview => Some("view.printPreviewPane"),
             Self::RestrictEditing | Self::Proofing => None,
         }
     }
@@ -175,6 +182,7 @@ fn pane_body(app: &mut WordApp, ui: &mut Ui, pane: Pane) {
         Pane::RestrictEditing => crate::restrict_pane::show(app, ui),
         Pane::Proofing => crate::proofing_pane::show(app, ui),
         Pane::Comments => comments(app, ui),
+        Pane::PrintPreview => crate::print_page::preview_pane(app, ui),
     }
 }
 

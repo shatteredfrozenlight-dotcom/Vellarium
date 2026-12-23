@@ -1,0 +1,47 @@
+# craft-ui-patterns with docked panes on the see-through chrome surface (Vellum's glass theme).
+# Upstream: storytold/craft-libs 823197fc, crates/ui-patterns. Only src/patterns/dock/panes.rs differs,
+# plus the upstream tests, left out.
+[package]
+name = "craft-ui-patterns"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/storytold/craft-libs"
+publish = false
+rust-version = "1.95"
+description = "Ready-made dialogs, presets, preferences and dock patterns of the craft UI library"
+
+[lib]
+# Every test lives in the `it` integration binary.
+test = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[features]
+suite = ["testing", "craft-ui-panels/suite"]
+default = []
+# `craft_ui::testing`.
+testing = ["craft-ui-panels/testing"]
+
+[dependencies]
+craft-ui-panels = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }
+craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }
+craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84", features = ["egui"] }
+craft-platform = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84", features = ["diagnostics"] }
+craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }
+craft-ui-macros = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }
+egui = { version = "0.37", default-features = false }
+craft-host = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84", features = ["collate"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# `patterns::preferences::SettingsDocument` turns an app's settings struct into a draft table and back; `toml_edit` gives
+# the struct's field order, which a `toml::Table` sorts away.
+toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
+toml_edit = { version = "0.25", features = ["serde"] }
+# `patterns::form_dialogs::PdfExportDialog` edits `craft_pdf::settings::PdfSettings`.
+craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84", default-features = false }
+# `patterns::form_dialogs::Secret` zeroes its buffer on drop.
+zeroize = "1.9"
+

@@ -134,6 +134,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("view.stylesPaneDock", "Styles Pane Position", "Home › Styles", styles_pane_dock)
             .params(r#"{"dock"?: "left" | "right" | "float"}"#)
             .pure(),
+        CommandSpec::new("view.printPreviewPane", "Print Preview Pane", "View › Show", |s, v| toggle(s, v, |x| &mut x.print_preview_pane)).pure(),
         CommandSpec::new("view.commentsPane", "Comments Pane", "Review › Comments", |s, v| toggle(s, v, |x| &mut x.comments_pane)).pure(),
         CommandSpec::new("view.accessibilityPane", "Accessibility Pane", "Review › Accessibility", |s, v| {
             toggle(s, v, |x| &mut x.accessibility_pane)

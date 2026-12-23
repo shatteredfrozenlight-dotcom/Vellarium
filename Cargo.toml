@@ -185,6 +185,7 @@ debug = 0
 # Offline build: the font store without its HTTP client (vendor/craft-font-store).
 [patch."https://github.com/storytold/craft-libs"]
 craft-font-store = { path = "vendor/craft-font-store" }
+craft-ui-patterns = { path = "vendor/craft-ui-patterns" }
 
 [patch.crates-io]
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84" }

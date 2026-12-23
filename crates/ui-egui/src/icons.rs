@@ -459,6 +459,7 @@ pub fn for_command(id: &str) -> IconSpec<'static> {
         ("para.numbering", "numbering"),
         ("table.insertRowAbove", "insertAbove"),
         ("view.commentsPane", "showComments"),
+        ("view.printPreviewPane", "print"),
         ("view.marks", "pilcrow"),
         ("edit.repeat", "redo"),
         ("file.new", "blankPage"),

@@ -30,6 +30,9 @@ pub struct ViewState {
     #[serde(default)]
     pub style_inspector: bool,
     pub comments_pane: bool,
+    /// The Print Preview pane beside the document: the printed sheet, live.
+    #[serde(default)]
+    pub print_preview_pane: bool,
     /// The Clipboard pane (Home › Clipboard): items collected by Copy and Cut.
     #[serde(default)]
     pub clipboard_pane: bool,
@@ -189,6 +192,7 @@ impl Default for ViewState {
             styles_pane_dock: StylesPaneDock::Right,
             style_inspector: false,
             comments_pane: false,
+            print_preview_pane: false,
             clipboard_pane: false,
             smart_art_pane: false,
             accessibility_pane: false,

@@ -434,6 +434,7 @@ impl WordApp {
         v.styles_pane.hash(&mut h);
         v.style_inspector.hash(&mut h);
         v.comments_pane.hash(&mut h);
+        v.print_preview_pane.hash(&mut h);
         v.clipboard_pane.hash(&mut h);
         v.smart_art_pane.hash(&mut h);
         v.accessibility_pane.hash(&mut h);
