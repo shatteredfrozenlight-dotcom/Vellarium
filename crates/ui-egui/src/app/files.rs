@@ -749,7 +749,7 @@ impl WordApp {
         match ext {
             Some(e) if markdown || e == wordcraft_engine::vault::EXT || wordcraft_engine::io::is_word_package(&e) => format!("{stem}.{e}"),
             // A new document goes into the vault, sealed.
-            _ => format!("{stem}.{}", wordcraft_engine::vault::EXT),
+            _ => format!("{stem}.{}", wordcraft_engine::vault::new_document_ext()),
         }
     }
 

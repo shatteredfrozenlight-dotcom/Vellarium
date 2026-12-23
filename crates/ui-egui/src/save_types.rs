@@ -14,7 +14,7 @@ fn save_exts(name: &str) -> Vec<String> {
         // A .markdown file is under Markdown's one entry in the list.
         .map(|e| if e == "markdown" { "md".to_string() } else { e })
         .filter(|e| wordcraft_engine::io::SAVE_EXTS.contains(&e.as_str()))
-        .unwrap_or_else(|| wordcraft_engine::vault::EXT.to_string());
+        .unwrap_or_else(|| wordcraft_engine::vault::new_document_ext().to_string());
     let mut exts: Vec<String> = Vec::with_capacity(wordcraft_engine::io::SAVE_EXTS.len());
     exts.push(suggested.clone());
     exts.extend(wordcraft_engine::io::SAVE_EXTS.iter().filter(|e| **e != suggested).map(|e| (*e).to_string()));

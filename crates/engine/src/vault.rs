@@ -25,6 +25,12 @@ fn held() -> std::sync::MutexGuard<'static, Option<Vault>> {
     VAULT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The format a new document is saved in: sealed while the vault is open (always, in the app once
+/// it is unlocked), else a Word document (tests and tools without a vault).
+pub fn new_document_ext() -> &'static str {
+    if is_unlocked() { EXT } else { "docx" }
+}
+
 /// The vault folder, whether or not it exists yet.
 pub fn dir() -> Option<PathBuf> {
     #[cfg(test)]
@@ -63,8 +69,7 @@ pub fn create(passphrase: &str) -> Result<(), String> {
         return Err(format!("Use at least {MIN_PASSPHRASE_CHARS} characters."));
     }
     let dir = dir().ok_or("There is no home folder for the vault.")?;
-    let parent = dir.parent().ok_or("There is no folder for the vault.")?;
-    std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    // `create_vault` makes the folder and any missing parent owner-only (0700).
     let vault = storage::create_vault(&dir, passphrase.as_bytes(), DEFAULT_PARAMS, KeyPolicy::PerSession).map_err(message)?;
     *held() = Some(vault);
     Ok(())
