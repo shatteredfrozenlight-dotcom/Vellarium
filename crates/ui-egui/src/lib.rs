@@ -1,12 +1,12 @@
-//! Vellum's egui front end: a Word-style window (title bar with Quick Access Toolbar, ribbon,
+//! Vellarium's egui front end: a Word-style window (title bar with Quick Access Toolbar, ribbon,
 //! rulers, page canvas, panes, status bar, Backstage, dialogs) over `wordcraft-engine`.
 //!
 //! The UI is thin: it reads `Session` state and acts through [`WordApp::run`] (command ids), so
 //! the menus, ribbon, shortcuts, control channel and MCP all reach the same behaviour.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-/// Vellum as the host and the theme pins know it.
-pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "wordcraft", name: "Vellum", version: env!("CARGO_PKG_VERSION") };
+/// Vellarium as the host and the theme pins know it.
+pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "wordcraft", name: "Vellarium", version: env!("CARGO_PKG_VERSION") };
 
 /// An English UI string in the current interface language ([`i18n::t`]).
 #[macro_export]
@@ -515,7 +515,7 @@ pub struct WordApp {
     /// then the whole window drawn in software, so animations that follow the system stop
     /// ([`WordApp::set_software_drawing`]).
     software_drawing: bool,
-    /// File › Lock Vellum or Change Passphrase, for the desktop app's vault screen to take up.
+    /// File › Lock Vellarium or Change Passphrase, for the desktop app's vault screen to take up.
     pub vault_request: Option<VaultRequest>,
     /// The most pixels per point Auto may draw at on this screen ([`theme::auto_scale_limit`], #4030).
     auto_scale_limit: f32,

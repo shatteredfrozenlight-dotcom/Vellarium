@@ -90,7 +90,7 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
             // The dialog's own "Version {version}" words the line, so this is the number and the build only.
             let version = crate::i18n::fmt(tl!("{version} ({build})"), &[("version", env!("CARGO_PKG_VERSION")), ("build", build)]);
             (
-                tl!("Vellum").to_string(),
+                tl!("Vellarium").to_string(),
                 tl!("An offline, encrypted word processor. Free and open source, written in Rust.\nBased on WordCraft by the ArtCraft team.")
                     .to_string(),
                 version.to_string(),
@@ -103,10 +103,10 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&st
     let (name, blurb, version) = about_text(identity, commit);
     if identity == crate::os_window::LaunchIdentity::NightlyV1 {
         return AboutInfo::new(name, blurb, version)
-            .built_with("Vellum is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
+            .built_with("Vellarium is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
     }
     AboutInfo::new(name, blurb, version)
-        .built_with(tl!("Vellum is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
+        .built_with(tl!("Vellarium is based on WordCraft. MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
 }
 
 /// The About dialog opened on `tab`, with the Language data tab after Models (`AboutTab::App(0)`). The name
@@ -127,7 +127,7 @@ mod nightly_about_tests {
     #[test]
     fn nightly_about_names_the_channel_and_keeps_the_full_version_and_commit() {
         let (name, blurb, version) = super::about_text(LaunchIdentity::NightlyV1, Some(COMMIT));
-        assert_eq!(name, "Vellum Nightly");
+        assert_eq!(name, "Vellarium Nightly");
         assert!(blurb.contains("word processor"));
         let package = option_env!("WORDCRAFT_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
         assert_eq!(version, format!("{package}\nCommit: {COMMIT}"));
@@ -149,7 +149,7 @@ mod nightly_about_tests {
         let stable = super::about_info_for(LaunchIdentity::Stable, Some(COMMIT));
         assert!(stable.links.is_empty());
         let (name, _, _) = super::about_text(LaunchIdentity::Stable, Some(COMMIT));
-        assert_eq!(name, "Vellum");
+        assert_eq!(name, "Vellarium");
     }
 }
 
@@ -177,7 +177,7 @@ mod tests {
         fixture.by_role(Role::TABLE).first().expect("the credits table shows").rect
     }
 
-    /// Verifies that Vellum's `about(AboutTab::Models)` (`AboutLayout::Listed` with the baked
+    /// Verifies that Vellarium's `about(AboutTab::Models)` (`AboutLayout::Listed` with the baked
     /// `MODELS` table) fits within the dialog and refits its `Company` column when narrowed.
     /// The original drag-then-content-change refit check (#5588) belongs in `craft-libs` and is
     /// tracked in `storytold/craft-libs#3372`.

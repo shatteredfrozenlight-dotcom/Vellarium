@@ -147,7 +147,7 @@ pub struct Prefs {
     pub recent_count: usize,
     /// File › Options › General: show the mini toolbar over a selection.
     pub mini_toolbar: bool,
-    /// Lock Vellum after this many idle minutes; 0 never locks by itself.
+    /// Lock Vellarium after this many idle minutes; 0 never locks by itself.
     pub auto_lock_minutes: u32,
     /// File › Options › Advanced › Editing: moving a picture or shape snaps it to alignment
     /// guides (on by default; Alt moves freely).

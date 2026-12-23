@@ -1,17 +1,17 @@
-# Vellum
+# Vellarium
 
 **An offline, encrypted word processor for Linux.** Nothing leaves your computer, and every document you
 keep is sealed with your passphrase.
 
-Vellum is a hardened fork of [WordCraft](https://github.com/storytold/wordcraft), the open-source word
+Vellarium is a hardened fork of [WordCraft](https://github.com/storytold/wordcraft), the open-source word
 processor written in Rust by the ArtCraft team. It keeps WordCraft's editor (Word, OpenDocument, PDF and more,
 with real page layout), removes every path to the network, and adds an encrypted document vault and a dark
 glass interface.
 
 ![The editor with the Print Preview pane](docs/screenshots/editor-print-preview.png)
 
-> **Status: early.** Vellum works and is tested, but it hasn't had an independent security review yet.
-> Read [What Vellum protects against](#what-vellum-protects-against) before you trust it with anything
+> **Status: early.** Vellarium works and is tested, but it hasn't had an independent security review yet.
+> Read [What Vellarium protects against](#what-vellarium-protects-against) before you trust it with anything
 > that matters, and keep backups.
 
 ## What's different from WordCraft
@@ -21,19 +21,19 @@ glass interface.
 - The updater, font and language-pack downloads, Zotero, the AI-agent link and the remote-control port
   are removed from the build, not just switched off. A dependency policy (`deny.toml`) fails the
   dependency check if any HTTP or TLS library comes back.
-- Vellum can't open a web browser: that part isn't compiled in. Clicking a web link in a document copies
+- Vellarium can't open a web browser: that part isn't compiled in. Clicking a web link in a document copies
   it to the clipboard instead, so you decide where it goes.
 - Read Aloud talks to the speech service only over a local socket, never TCP.
-- Saved Word files name the app as "Vellum".
+- Saved Word files name the app as "Vellarium".
 
 **The vault**
 
-- On first start you create a passphrase; after that Vellum opens only once it is unlocked.
-- New documents are saved as `.vellum` files in your vault folder (`~/.local/share/vellum/vault`).
-  A `.vellum` file is a normal Word document sealed in memory before anything touches the disk:
+- On first start you create a passphrase; after that Vellarium opens only once it is unlocked.
+- New documents are saved as `.vellarium` files in your vault folder (`~/.local/share/vellarium/vault`).
+  A `.vellarium` file is a normal Word document sealed in memory before anything touches the disk:
   Argon2id unwraps a random master key, and each file gets its own key (XChaCha20-Poly1305).
   A changed or damaged file is refused.
-- **Lock Vellum** (File menu) wipes the key from memory and covers the window; it also locks itself
+- **Lock Vellarium** (File menu) wipes the key from memory and covers the window; it also locks itself
   after 15 idle minutes (File › Options › General).
 - **Passphrase** (File menu) changes the passphrase without re-encrypting your documents.
 - Crash-recovery copies are sealed too, and vault documents are kept off the recent-files list.
@@ -52,38 +52,38 @@ and a text-contrast check that keeps every theme readable.
 
 | Unlock | File menu |
 |---|---|
-| ![Unlock screen](docs/screenshots/unlock.png) | ![File menu with Lock Vellum](docs/screenshots/file-menu.png) |
+| ![Unlock screen](docs/screenshots/unlock.png) | ![File menu with Lock Vellarium](docs/screenshots/file-menu.png) |
 
 ## Install (build from source)
 
-Vellum is built from source for now. Tested on Linux Mint 22 / Ubuntu 24.04.
+Vellarium is built from source for now. Tested on Linux Mint 22 / Ubuntu 24.04.
 
 1. Install Rust 1.95 or newer from [rustup.rs](https://rustup.rs).
 2. Clone and run the installer:
 
    ```sh
-   git clone https://github.com/shatteredfrozenlight-dotcom/Vellum.git
-   cd Vellum
+   git clone https://github.com/shatteredfrozenlight-dotcom/Vellarium.git
+   cd Vellarium
    sh install.sh --with-deps
    ```
 
    `--with-deps` installs the build libraries with `apt` (it asks for your password). The installer builds
-   Vellum, adds it to your applications menu and a `vellum` command, and offers a set of about 50 free fonts
+   Vellarium, adds it to your applications menu and a `vellarium` command, and offers a set of about 50 free fonts
    (including look-alikes for Times New Roman, Arial, Calibri and Cambria, so shared Word files keep their
    layout).
 
 The first build takes a while. Some C++ parts need about 1.8 GB of memory per job; the installer picks the
 job count from your free memory and retries one job at a time if it runs out.
 
-## What Vellum protects against
+## What Vellarium protects against
 
-**It protects:** documents at rest on your disk; a lost or stolen laptop (with Vellum closed or locked);
-someone reading your files or recovery copies while Vellum is locked; documents leaking over the network
-from inside Vellum.
+**It protects:** documents at rest on your disk; a lost or stolen laptop (with Vellarium closed or locked);
+someone reading your files or recovery copies while Vellarium is locked; documents leaking over the network
+from inside Vellarium.
 
 **It doesn't (yet) protect against:**
 
-- Malware already running as your user while Vellum is unlocked: it can read the screen and memory.
+- Malware already running as your user while Vellarium is unlocked: it can read the screen and memory.
 - Copies you export. `.docx`, PDF and other exports are readable files by design.
 - File *names* in the vault folder, which aren't encrypted (their contents are).
 - Printing and the clipboard, which go through the system as usual.
@@ -101,15 +101,15 @@ cargo test -p wordcraft-ui-egui --lib     # interface tests
 cargo deny check bans sources licenses    # no network crates, allowed licenses only
 ```
 
-`vendor/` holds two framework crates patched for Vellum: the font store without its HTTP client, and the
-dock panes on the glass surface. `crates/vellum-crypt` is the vault's encryption.
+`vendor/` holds two framework crates patched for Vellarium: the font store without its HTTP client, and the
+dock panes on the glass surface. `crates/vellarium-crypt` is the vault's encryption.
 
 ## Credits and licence
 
-Vellum is based on **WordCraft** by the ArtCraft team and the WordCraft contributors, and uses their
-craft-libs framework. Vellum is not affiliated with or endorsed by the ArtCraft team.
+Vellarium is based on **WordCraft** by the ArtCraft team and the WordCraft contributors, and uses their
+craft-libs framework. Vellarium is not affiliated with or endorsed by the ArtCraft team.
 
-Like WordCraft, Vellum is licensed under either of
+Like WordCraft, Vellarium is licensed under either of
 
 - the [MIT License](LICENSE-MIT), or
 - the [Apache License, Version 2.0](LICENSE-APACHE),
@@ -118,5 +118,5 @@ at your option. Bundled third-party material (fonts and more) keeps its own lice
 and [ATTRIBUTION.md](ATTRIBUTION.md). The ArtCraft name and logos are trademarks of the ArtCraft team and
 are not part of this repository.
 
-Unless you say otherwise, any contribution you submit for inclusion in Vellum is licensed as above,
+Unless you say otherwise, any contribution you submit for inclusion in Vellarium is licensed as above,
 without any additional terms or conditions.

@@ -1,4 +1,4 @@
-//! Vellum desktop app.
+//! Vellarium desktop app.
 //!
 //! Usage: `wordcraft [--control <port>] [--control-token <hex>] [--control-token-file <path>]
 //! [--sample] [files…]`; `--help` prints `USAGE`.
@@ -90,14 +90,14 @@ impl App {
         embed::before_input(ctx, |out| self.app.frame_input(out));
     }
 
-    /// File › Lock Vellum, the idle lock, or File › Change Passphrase: the vault screen covers the
+    /// File › Lock Vellarium, the idle lock, or File › Change Passphrase: the vault screen covers the
     /// window. Locking wipes the key first, and the window title stops naming the document.
     fn vault_screen(&mut self, ctx: &egui::Context, request: VaultRequest) {
         match request {
             VaultRequest::Lock => {
                 wordcraft_engine::vault::lock();
                 self.gate = Some(unlock::Gate::locked());
-                ctx.send_viewport_cmd(egui::ViewportCommand::Title("Vellum".into()));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title("Vellarium".into()));
             }
             VaultRequest::ChangePassphrase => self.gate = Some(unlock::Gate::change()),
         }
@@ -295,7 +295,7 @@ fn has_x11_file_panel_handle(window: &(impl winit::raw_window_handle::HasWindowH
 }
 
 /// Each window's X11 id as the desktop portal names a parent window (`x11:<hex id>`), so an app
-/// chooser Vellum asks for opens over the window that asked rather than behind it (#8823).
+/// chooser Vellarium asks for opens over the window that asked rather than behind it (#8823).
 /// Wayland windows are left out: the portal needs an exported handle there.
 #[cfg(target_os = "linux")]
 fn chooser_parents(root: &eframe::Frame, windows: &DialogWindows) -> Vec<(egui::ViewportId, String)> {
@@ -462,15 +462,15 @@ fn x11_libraries() -> Result<(), String> {
     if missing.is_empty() { Ok(()) } else { Err(missing.join("; ")) }
 }
 
-/// The type of the "make Vellum the default app" button's action.
+/// The type of the "make Vellarium the default app" button's action.
 type MakeDefault = Box<dyn Fn() -> Result<DefaultApp, DefaultAppError>>;
 
 /// What the app takes from its host beyond the runtime: File › Print through the system spooler,
 /// personal templates (#2852, made on first save in `Templates` in the settings folder), and making
-/// Vellum the default app for Word documents (#295; macOS has no way to, so no button there).
+/// Vellarium the default app for Word documents (#295; macOS has no way to, so no button there).
 fn services(spool: Spool, intake: FileIntake, nightly: bool) -> Services {
     // Nightly never claims the stable app's file associations: the button would rewrite the same
-    // OS registration the stable Vellum owns.
+    // OS registration the stable Vellarium owns.
     #[cfg(any(unix, windows))]
     let make_default_app = (!cfg!(target_os = "macos") && !nightly)
         .then(|| -> MakeDefault { Box::new(|| craft::platform::default_app::make_default(&default_apps::identity())) });
@@ -506,13 +506,13 @@ fn app_icon() -> Option<egui::IconData> {
     #[cfg(target_os = "macos")]
     let png: &[u8] = include_bytes!("../../../assets/app-icon/wordcraft-macos-512.png");
     #[cfg(not(target_os = "macos"))]
-    // Vellum's own icon (assets/app-icon/vellum.svg, drawn at 256 px).
-    let png: &[u8] = include_bytes!("../../../assets/app-icon/vellum-256.png");
+    // Vellarium's own icon (assets/app-icon/vellarium.svg, drawn at 256 px).
+    let png: &[u8] = include_bytes!("../../../assets/app-icon/vellarium-256.png");
     eframe::icon_data::from_png_bytes(png).map_err(|e| log::warn!("app icon: {e}")).ok()
 }
 
 const USAGE: &str = "\
-wordcraft — the Vellum desktop app
+wordcraft — the Vellarium desktop app
 
 USAGE:
   wordcraft [--sample] [FILE…]
@@ -668,7 +668,7 @@ fn report_launch_profile_error(error: &str) {
             return;
         }
         let _ = rfd::MessageDialog::new()
-            .set_title("Vellum Nightly")
+            .set_title("Vellarium Nightly")
             .set_description(error)
             .set_level(rfd::MessageLevel::Error)
             .set_buttons(rfd::MessageButtons::Ok)
@@ -785,11 +785,11 @@ fn main() -> eframe::Result {
     // fixed so large freed document/render buffers return to the OS.
     wordcraft_engine::malloc_tuning::apply();
     // Saved Word files name this app, not the one it was forked from.
-    wordcraft_engine::set_application_name("Vellum");
+    wordcraft_engine::set_application_name("Vellarium");
     // First, so the panic hook (set once, by this call; the later one only gives it the crash-log
     // folder) and every start-up warning are recorded.
     let logger = logs::install(LogNames::new("wordcraft"));
-    crash::install("Vellum", env!("CARGO_PKG_VERSION"), None);
+    crash::install("Vellarium", env!("CARGO_PKG_VERSION"), None);
     #[cfg(target_os = "linux")]
     if let Some(e) = start_over_failed {
         log::error!("couldn't start again without another program's AppImage variables, so the self-update is off in this window: {e}");
@@ -891,8 +891,8 @@ fn main() -> eframe::Result {
         match settings_dir.as_ref().filter(|_| prefs::enabled()).map(|d| d.join("logs")) {
             Some(dir) => match logger.attach_dir(&dir) {
                 Ok(path) => {
-                    crash::install("Vellum", env!("CARGO_PKG_VERSION"), Some(dir));
-                    log::info!("Vellum {} ({}), log file {}", env!("CARGO_PKG_VERSION"), build_sha(), path.display());
+                    crash::install("Vellarium", env!("CARGO_PKG_VERSION"), Some(dir));
+                    log::info!("Vellarium {} ({}), log file {}", env!("CARGO_PKG_VERSION"), build_sha(), path.display());
                 }
                 // Standard error only by now (`attach_dir` gave up on the file).
                 Err(e) => log::warn!("no log file: {e}"),
@@ -990,7 +990,7 @@ fn main() -> eframe::Result {
         }
     };
     let session_health_warning: Option<String> = health_unavailable.then(|| {
-        "Vellum Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
+        "Vellarium Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
             .to_string()
     });
     let previous_nightly_unclean = nightly_record.as_ref().is_some_and(nightly_session::Session::previous_unclean);
@@ -1107,7 +1107,7 @@ fn main() -> eframe::Result {
         }
         if previous_nightly_unclean {
             app.status_long(
-                    "The previous Vellum Nightly session did not finish normally. You can report a problem from Help › About. No diagnostics have been sent.",
+                    "The previous Vellarium Nightly session did not finish normally. You can report a problem from Help › About. No diagnostics have been sent.",
                 );
             noticed_in_window.store(true, std::sync::atomic::Ordering::Relaxed);
         }
@@ -1488,7 +1488,7 @@ mod smoke {
         run.settle();
         assert!(run.app.app.dialog_host_mut().shows_modal());
         let tree = run.frames.tree();
-        for label in ["Vellum", "Contributors", "Models", "Language data"] {
+        for label in ["Vellarium", "Contributors", "Models", "Language data"] {
             assert!(tree.keys().into_iter().any(|key| craft::ui::testing::access::name(&tree, key) == Some(label)), "About exposes {label}");
         }
         run.step(vec![egui::Event::Key {

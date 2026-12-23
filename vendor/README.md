@@ -1,7 +1,7 @@
 # Vendored crates
 
 Two crates from [craft-libs](https://github.com/storytold/craft-libs) (commit `823197fc`), copied here and
-patched for Vellum. `Cargo.toml` at the workspace root points the build at these copies with `[patch]`.
+patched for Vellarium. `Cargo.toml` at the workspace root points the build at these copies with `[patch]`.
 
 | Crate | Change |
 |---|---|

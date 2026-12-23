@@ -11,8 +11,9 @@ pub(crate) use safe_save::backup_open_file_fingerprint;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use safe_save::recovery_record_events;
 
-/// Formats Vellum opens.
+/// Formats Vellarium opens.
 pub const OPEN_EXTS: &[&str] = &[
+    "vellarium",
     "vellum",
     "docx",
     "docm",
@@ -38,9 +39,9 @@ pub const OPEN_EXTS: &[&str] = &[
     "wcraft.json",
     "json",
 ];
-/// Formats Vellum saves (Save As).
+/// Formats Vellarium saves (Save As).
 pub const SAVE_EXTS: &[&str] =
-    &["vellum", "docx", "docm", "dotx", "dotm", "pdf", "txt", "md", "html", "rtf", "odt", "ott", "fodt", "tex", "png", "json", "xml"];
+    &["vellarium", "docx", "docm", "dotx", "dotm", "pdf", "txt", "md", "html", "rtf", "odt", "ott", "fodt", "tex", "png", "json", "xml"];
 
 /// Magic number for ZIP package signatures (used by .docx/.docm/.dotx/.dotm).
 const ZIP_SIG: &[u8] = b"PK\x03\x04";
@@ -216,7 +217,8 @@ pub fn region_page(region: &wordcraft_geom::Region) -> wordcraft_doc::SectionPro
 /// [`open_bytes_with`] in `region`: a file that gives no page size opens on the region's paper
 /// (see [`region_page`]); a document with its own page size keeps it.
 pub fn open_bytes_in(name: &str, bytes: &[u8], password: Option<&str>, region: &wordcraft_geom::Region) -> Result<(Document, bool), String> {
-    if ext_of(name) == crate::vault::EXT {
+    let ext = ext_of(name);
+    if ext == crate::vault::EXT || ext == crate::vault::OLD_EXT {
         // Decrypted in memory only; the copy is wiped once read.
         let plain = crate::vault::unseal(bytes)?;
         return open_bytes_in(&crate::vault::inner_name(name), &plain, None, region).map(|(doc, _)| (doc, false));
@@ -390,7 +392,7 @@ fn import_chunk(c: &wordcraft_docx::AltChunk) -> Option<Document> {
     } else if ct == "text/plain" || ext == "txt" {
         txt::import(b)
     } else {
-        log::warn!("altChunk {}: its type ({ct}) is not one Vellum reads", c.part);
+        log::warn!("altChunk {}: its type ({ct}) is not one Vellarium reads", c.part);
         return None;
     };
     // shortcut: pictures fit the chunk's default page, not the section it lands in; fit them there if wide pictures in chunks overflow narrow sections.
@@ -503,7 +505,7 @@ fn looks_like_web_page(bytes: &[u8]) -> bool {
     tag("<!doctype html") || tag("<html")
 }
 
-/// A file whose extension names no format Vellum knows (`.m3u`, `.log`, `.ini`, none…),
+/// A file whose extension names no format Vellarium knows (`.m3u`, `.log`, `.ini`, none…),
 /// opened by what it holds, as Word does: a Word document or RTF file by its signature, a Word
 /// XML Document by its root element, a web page under a Word or RTF name as one
 /// (#2853), any other text through the plain-text import with encoding detection (#569).
@@ -518,10 +520,10 @@ fn open_by_content(
     let (mut doc, encrypted) = if bytes.starts_with(OLE_SIG) && wordcraft_docx::is_encrypted(bytes) {
         (read_docx(bytes, password).map_err(|e| e.to_string())?, true)
     } else if bytes.starts_with(ZIP_SIG) {
-        (read_docx(bytes, None).map_err(|e| format!("{name}: not a document Vellum can open ({e})"))?, false)
+        (read_docx(bytes, None).map_err(|e| format!("{name}: not a document Vellarium can open ({e})"))?, false)
     } else if bytes.starts_with(OLE_SIG) {
         open_binary_doc(bytes, password)
-            .map_err(|e| if needs_password(&e) || wrong_password(&e) { e } else { format!("{name}: not a document Vellum can open ({e})") })?
+            .map_err(|e| if needs_password(&e) || wrong_password(&e) { e } else { format!("{name}: not a document Vellarium can open ({e})") })?
     } else if bytes.starts_with(b"{\\rtf") {
         (wordcraft_formats::rtf::import(bytes)?, false)
     } else if is_word_xml(bytes) {
@@ -535,7 +537,7 @@ fn open_by_content(
     } else if wordcraft_formats::txt::is_text(bytes) {
         (wordcraft_formats::txt::import_on(bytes, page), false)
     } else if ext.is_empty() {
-        return Err(format!("{name}: not a document or text file Vellum can open"));
+        return Err(format!("{name}: not a document or text file Vellarium can open"));
     } else {
         return Err(format!("{name}: unsupported format `.{ext}` (not a document or text file)"));
     };

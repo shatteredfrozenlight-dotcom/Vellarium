@@ -1,4 +1,4 @@
-# craft-ui-patterns with docked panes on the see-through chrome surface (Vellum's glass theme).
+# craft-ui-patterns with docked panes on the see-through chrome surface (Vellarium's glass theme).
 # Upstream: storytold/craft-libs 823197fc, crates/ui-patterns. Only src/patterns/dock/panes.rs differs,
 # plus the upstream tests, left out.
 [package]

@@ -1,12 +1,12 @@
 # Privacy
 
-Vellum collects nothing and sends nothing. It has no network code: no telemetry, no crash reports, no update
+Vellarium collects nothing and sends nothing. It has no network code: no telemetry, no crash reports, no update
 checks, no downloads, no accounts.
 
-## What Vellum keeps on your computer
+## What Vellarium keeps on your computer
 
-- **Your documents**, where you save them. `.vellum` files in the vault folder
-  (`~/.local/share/vellum/vault`) are encrypted; exports (`.docx`, PDF and others) are not.
+- **Your documents**, where you save them. `.vellarium` files in the vault folder
+  (`~/.local/share/vellarium/vault`) are encrypted; exports (`.docx`, PDF and others) are not.
 - **The vault's key file** (`vault.meta`): a salt, the key-derivation settings and the master key
   encrypted under your passphrase. Never the passphrase itself.
 - **Crash-recovery copies** of open documents (`~/.config/wordcraft/recovery`), encrypted by the vault.
@@ -14,4 +14,4 @@ checks, no downloads, no accounts.
   your custom dictionary, and recently opened files. Vault documents are never added to the recent list.
 - **Diagnostic logs**, kept locally and never sent anywhere.
 
-Deleting those folders removes everything Vellum has stored.
+Deleting those folders removes everything Vellarium has stored.

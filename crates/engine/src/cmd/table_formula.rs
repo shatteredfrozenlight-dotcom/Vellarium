@@ -1410,7 +1410,7 @@ mod tests {
         assert_eq!(ev(&t, 0, 0, "=IF(DEFINED(C1), C1, 7)"), Ok(7.0));
     }
 
-    // Original synthetic table created with Vellum's document model.
+    // Original synthetic table created with Vellarium's document model.
     fn bookmarked_cells(number: &str) -> Document {
         let mut doc = Document::from_text("After the table");
         let table = table(&[&[number, "estimate", "", "", "", "", ""]]);

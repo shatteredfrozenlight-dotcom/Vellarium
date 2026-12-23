@@ -1,4 +1,4 @@
-//! Vellum's icon set: SVG documents on a 20×20 view box, registered as the app icon set beside
+//! Vellarium's icon set: SVG documents on a 20×20 view box, registered as the app icon set beside
 //! the framework's catalog, plus the Insert › Icons library glyph.
 
 use std::borrow::Cow;
@@ -419,7 +419,7 @@ const OWN_OVER_CATALOG: &[(&str, &str)] = &[
     ("undo", "wordcraft.undo"),
 ];
 
-/// The icon Vellum draws for `name`: its own drawing where the framework's catalog has the
+/// The icon Vellarium draws for `name`: its own drawing where the framework's catalog has the
 /// same name, else `name` itself.
 pub fn id(name: &'static str) -> IconId {
     match OWN_OVER_CATALOG.iter().find(|(plain, _)| *plain == name) {

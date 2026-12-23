@@ -662,7 +662,7 @@ impl WordApp {
         // On desktop the open document goes to the front of the list after every command. The recent
         // commands (`ui.recentRemove`, `ui.recentClear`) return from `ui_command` before this
         // runs, so taking a document off the list is never undone by the re-add (#2716).
-        // Vellum: a vault document never goes on the list: its name would sit readable in the
+        // Vellarium: a vault document never goes on the list: its name would sit readable in the
         // settings file, beside the sealed document.
         if !self.browser_saves()
             && let Some(p) = self.session.path.as_ref().map(|p| p.to_string_lossy().to_string())
@@ -926,7 +926,7 @@ impl WordApp {
                 self.ui.theme = if dark { theme::Appearance::Dark } else { theme::Appearance::Light };
                 json!({"dark": dark, "theme": self.ui.theme.code()})
             }
-            // File › Lock Vellum and Change Passphrase: the desktop app's vault screen takes these up.
+            // File › Lock Vellarium and Change Passphrase: the desktop app's vault screen takes these up.
             "ui.lockVault" => {
                 self.vault_request = Some(crate::VaultRequest::Lock);
                 json!({})
@@ -1203,13 +1203,13 @@ impl WordApp {
             "ui.printPage" => return Some(printing::print_page(self, p)),
             "ui.print" | "ui.printSubmit" => return Some(self.print_to_system(p)),
             "ui.printCancel" => return Some(printing::cancel(self)),
-            // File › Options › General › Make Vellum the default… changes the user's system
+            // File › Options › General › Make Vellarium the default… changes the user's system
             // default apps (Linux) or opens system settings (Windows), so only a click on that
             // button does it ([`WordApp::make_default_app`]); scripts, the control channel and
             // MCP get an error.
             "ui.makeDefaultApp" => {
                 return Some(Err(
-                    "making Vellum the default app needs a click in File › Options › General; scripts and agents can't change system defaults"
+                    "making Vellarium the default app needs a click in File › Options › General; scripts and agents can't change system defaults"
                         .into(),
                 ));
             }
@@ -1312,22 +1312,22 @@ impl WordApp {
         printing::submit(self, p)
     }
 
-    /// File › Options › General › Make Vellum the default…: hand over to the host's
+    /// File › Options › General › Make Vellarium the default…: hand over to the host's
     /// [`Services::make_default_app`] and say in the status bar what happened. An error when the
     /// host has no hook (web, macOS). Only the button calls this: it is deliberately not a
     /// command, so nothing programmatic (control channel, MCP, macros) can change system defaults.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn make_default_app(&mut self) -> Result<Value, String> {
         let Some(hook) = self.services.make_default_app.as_ref() else {
-            return Err("Vellum can't change the default apps here; use your system's settings".into());
+            return Err("Vellarium can't change the default apps here; use your system's settings".into());
         };
         match hook() {
             Ok(DefaultApp::SettingsOpened) => {
-                self.status(tl!("In Default apps, choose Vellum for the document types you want it to open."));
+                self.status(tl!("In Default apps, choose Vellarium for the document types you want it to open."));
                 Ok(json!({"settingsOpened": true}))
             }
             Ok(DefaultApp::MadeDefault) => {
-                self.status(tl!("Vellum is now the default app for Word documents."));
+                self.status(tl!("Vellarium is now the default app for Word documents."));
                 Ok(json!({"default": true}))
             }
             Err(e) => {
@@ -1337,8 +1337,8 @@ impl WordApp {
                     _ => "",
                 };
                 let msg = match e.text() {
-                    Some(text) => i18n::fmt(tl!(text.english), &[("app", "Vellum"), ("error", detail)]),
-                    None => i18n::fmt(tl!("Couldn't make Vellum the default: {error}"), &[("error", detail)]),
+                    Some(text) => i18n::fmt(tl!(text.english), &[("app", "Vellarium"), ("error", detail)]),
+                    None => i18n::fmt(tl!("Couldn't make Vellarium the default: {error}"), &[("error", detail)]),
                 };
                 self.status(msg.clone());
                 Err(msg)

@@ -1,4 +1,4 @@
-//! Every format Vellum can share in writes the sample document, and the editable ones read back
+//! Every format Vellarium can share in writes the sample document, and the editable ones read back
 //! with its text.
 
 use wordcraft_engine::io::{open_bytes, save_bytes};

@@ -1,6 +1,6 @@
 //! File › Options (#485): a page list on the left (General, Display, Proofing, Save, Language,
 //! Accessibility, Advanced, Agents), the chosen page's settings on the right, shown through the
-//! framework's `PreferencesPage`. Only settings Vellum carries out are shown. Every row applies
+//! framework's `PreferencesPage`. Only settings Vellarium carries out are shown. Every row applies
 //! at once through the command agents use (`file.options` and the `ui.*`/`view.*` commands), so a
 //! setting an agent changes and the same setting changed here take one path. Settings the app keeps
 //! outside the engine are written directly by [`OptionsModel::set`].
@@ -184,7 +184,7 @@ impl Strings {
         let proofing_language = if crate::ribbon::caret_no_proof(app) {
             tl!("The text at the insertion point is marked Do not check spelling or grammar.").to_string()
         } else if !crate::ribbon::caret_language_proofed(app) {
-            crate::i18n::fmt(tl!("{language}: Vellum doesn't check spelling or grammar in this language yet."), &[("language", &lang)])
+            crate::i18n::fmt(tl!("{language}: Vellarium doesn't check spelling or grammar in this language yet."), &[("language", &lang)])
         } else {
             let unreadable = crate::ribbon::caret_unreadable_dictionary(app);
             crate::chrome::dictionary_problem(&lang, &unreadable, crate::ribbon::caret_missing_dictionary(app))
@@ -364,7 +364,7 @@ impl PreferencesModel for OptionsModel<'_> {
                         b("general.miniToolbar", tl!("Show the mini toolbar when text is selected"), app.ui.mini_toolbar),
                         RowSpec::new(
                             "general.autoLock",
-                            tl!("Lock Vellum when idle for:"),
+                            tl!("Lock Vellarium when idle for:"),
                             RowKind::choice(
                                 match app.ui.auto_lock_minutes {
                                     0 => "0",
@@ -380,14 +380,14 @@ impl PreferencesModel for OptionsModel<'_> {
                         b("general.darkPage", tl!("Dark page (white text on black)"), app.session.view.dark_mode)
                             .help(tl!("Show documents with their colours inverted, like View › Switch Modes. Saving, printing and PDFs are unchanged.")),
                         RowSpec::new("general.defaultApp", "", RowKind::CustomRows)
-                            .keywords(tl!("Make Vellum the default for Word documents…"))
+                            .keywords(tl!("Make Vellarium the default for Word documents…"))
                             .visible(can_default),
                     ],
                 ),
                 GroupSpec::new(
                     Some(tl!("Start-up")),
-                    vec![b("general.startScreen", tl!("Show the Start screen when Vellum starts"), app.ui.start_screen).help(tl!(
-                        "On: Vellum opens on File › Home, with a blank document, the templates and your recent documents. Off: it opens a blank document."
+                    vec![b("general.startScreen", tl!("Show the Start screen when Vellarium starts"), app.ui.start_screen).help(tl!(
+                        "On: Vellarium opens on File › Home, with a blank document, the templates and your recent documents. Off: it opens a blank document."
                     ))],
                 ),
                 GroupSpec::new(
@@ -480,7 +480,7 @@ impl PreferencesModel for OptionsModel<'_> {
                 GroupSpec::new(Some(tl!("Save documents")), {
                     // The browser can't write to the user's files, so AutoSave can't be turned on there (#176).
                     let autosaving = !browser && app.autosave && app.autosave_choice != Some(false);
-                    let row = b("save.autosave", tl!("AutoSave documents you have saved in Vellum"), autosaving).enabled(!browser);
+                    let row = b("save.autosave", tl!("AutoSave documents you have saved in Vellarium"), autosaving).enabled(!browser);
                     vec![row.help(if browser {
                         &s.autosave_reason
                     } else {
@@ -623,7 +623,7 @@ impl PreferencesModel for OptionsModel<'_> {
                         tl!("Display server:"),
                         RowKind::choice(app.ui.display_server.code(), entries(DisplayServer::ALL.iter().map(|d| (d.code(), name(d))))),
                     )
-                    .help(tl!("Applies the next time Vellum starts.")),
+                    .help(tl!("Applies the next time Vellarium starts.")),
                 ],
             ));
         }
@@ -1109,25 +1109,25 @@ fn language_name(lang: wordcraft_engine::proof::ProofLang) -> &'static str {
     }
 }
 
-/// File ▸ Options ▸ General: make Vellum the default app for Word documents (#295). Only where
+/// File ▸ Options ▸ General: make Vellarium the default app for Word documents (#295). Only where
 /// the host can (`Services::make_default_app`: Windows opens Default apps, Linux and BSD use
 /// `xdg-mime`); macOS shows how to do it in Finder, the web shows nothing.
 #[cfg(not(target_arch = "wasm32"))]
 fn default_app_row(app: &mut WordApp, ui: &mut Ui) -> bool {
     if app.services.make_default_app.is_some() {
         let hint = if cfg!(target_os = "windows") {
-            tl!("Opens Settings › Default apps, where you choose Vellum for .docx and the other document types.")
+            tl!("Opens Settings › Default apps, where you choose Vellarium for .docx and the other document types.")
         } else {
-            tl!("Opens .docx, .doc, .rtf and .odt files and Word templates with Vellum from now on.")
+            tl!("Opens .docx, .doc, .rtf and .odt files and Word templates with Vellarium from now on.")
         };
-        let clicked = Button::new(tl!("Make Vellum the default for Word documents…")).tooltip(hint).show(ui).clicked();
+        let clicked = Button::new(tl!("Make Vellarium the default for Word documents…")).tooltip(hint).show(ui).clicked();
         // Only a person's click changes system defaults: an automation client's pass does not.
         if clicked && !WindowHost::of(ui.ctx()).injected_pass() {
             let _ = app.make_default_app();
             return true;
         }
     } else if cfg!(target_os = "macos") {
-        Text::new(tl!("To open Word documents with Vellum by default: select one in Finder, choose File › Get Info, pick Vellum under Open with, then click Change All."))
+        Text::new(tl!("To open Word documents with Vellarium by default: select one in Finder, choose File › Get Info, pick Vellarium under Open with, then click Change All."))
             .role(TypeRole::Caption)
             .shade(Shade::Faint)
             .show(ui);

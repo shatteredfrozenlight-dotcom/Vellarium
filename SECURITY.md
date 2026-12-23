@@ -3,30 +3,30 @@
 ## Reporting a vulnerability
 
 Please report security problems privately through GitHub:
-**[Report a vulnerability](https://github.com/shatteredfrozenlight-dotcom/Vellum/security/advisories/new)**
+**[Report a vulnerability](https://github.com/shatteredfrozenlight-dotcom/Vellarium/security/advisories/new)**
 (Security tab › Advisories › Report a vulnerability).
 
 Please don't open a public issue for a vulnerability until a fix is released. Useful to include: the
 commit you built, your distribution, what an attacker can do and what they need (a crafted document,
 access to your account…), and steps or a sample file that reproduce it.
 
-If the problem is in WordCraft code Vellum hasn't changed, please also tell the WordCraft project:
+If the problem is in WordCraft code Vellarium hasn't changed, please also tell the WordCraft project:
 https://github.com/storytold/wordcraft/security.
 
-## How Vellum is built to be safe
+## How Vellarium is built to be safe
 
-- **Memory-safe language.** Vellum is Rust, and the whole workspace forbids `unsafe` code
+- **Memory-safe language.** Vellarium is Rust, and the whole workspace forbids `unsafe` code
   (`unsafe_code = "forbid"`). Dependencies may contain unsafe code; C and C++ are used for text shaping
   (HarfBuzz) and a few system libraries.
 - **No network code.** The updater, downloads, Zotero, the AI-agent link and the remote-control server
   are removed from the build. The font store is vendored without its HTTP client. `cargo deny check bans`
-  fails if `ureq`, `rustls`, `reqwest`, `hyper`, `tokio`, `openssl` or similar come back. Vellum can't
+  fails if `ureq`, `rustls`, `reqwest`, `hyper`, `tokio`, `openssl` or similar come back. Vellarium can't
   open a web browser (eframe's `links` feature is off). Read Aloud uses Speech Dispatcher's Unix socket
   only, never TCP.
-- **Encryption at rest** (`crates/vellum-crypt`, `crates/engine/src/vault.rs`):
+- **Encryption at rest** (`crates/vellarium-crypt`, `crates/engine/src/vault.rs`):
   - Argon2id (64 MiB, 3 passes; parameters are bounded when read back) derives a key that unwraps a
     random 256-bit master key. The passphrase is never stored.
-  - Each `.vellum` file has its own random key, sealed under the master key; the document is encrypted
+  - Each `.vellarium` file has its own random key, sealed under the master key; the document is encrypted
     with XChaCha20-Poly1305. Any change to a file makes it fail to open.
   - Encryption happens in memory before the file is written; decryption happens in
     memory, and plaintext buffers are wiped when dropped.
@@ -38,14 +38,14 @@ https://github.com/storytold/wordcraft/security.
 
 Be clear about what this does **not** protect against:
 
-- **Malware running as you while Vellum is unlocked** can read the screen, the keyboard and memory.
+- **Malware running as you while Vellarium is unlocked** can read the screen, the keyboard and memory.
   Encryption at rest can't help there.
 - **Exports are plain files.** `.docx`, `.odt`, PDF and the other share formats are unencrypted by design.
 - **File names in the vault folder are visible**; only their contents are encrypted. Locking hides the
   document's name in the window title.
 - **Printing and the clipboard** go through the system as usual.
 - **Importers are the riskiest code.** Opening an untrusted Word, OpenDocument or RTF file exercises large
-  parsers. Rust's memory safety removes whole classes of bugs, but not all. Running Vellum under the
+  parsers. Rust's memory safety removes whole classes of bugs, but not all. Running Vellarium under the
   sandbox wrapper and AppArmor profile (planned) limits what a bad document could reach.
 - **No independent review yet.** The encryption design and its use haven't been audited by a third party.
 - **There is no passphrase recovery.** A forgotten passphrase means the documents are gone.
@@ -54,7 +54,7 @@ Be clear about what this does **not** protect against:
 
 ```sh
 cargo deny check bans sources licenses                    # no network crates, allowed licences
-cargo test -p wordcraft-engine --lib vault:: recovery::  # vault and sealed-recovery tests
-cargo test -p vellum-crypt                                # the encryption crate's own tests
+cargo test -p wordcraft-engine --lib vault::              # vault tests (also: recovery::)
+cargo test -p vellarium-crypt                                # the encryption crate's own tests
 strace -f -e trace=socket,connect -o net.txt target/release/wordcraft   # then: grep AF_INET net.txt
 ```

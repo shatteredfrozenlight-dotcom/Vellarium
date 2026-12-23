@@ -563,7 +563,7 @@ impl<'a> PaneFrame<'a> {
         }
         let mut props = ContainerProps::new()
             .mount(Mount::Pane(pane))
-            // Vellum: panes are glass like the title bar and ribbon (the upstream draws them on the
+            // Vellarium: panes are glass like the title bar and ribbon (the upstream draws them on the
             // opaque panel surface, which menus and popups share and must keep).
             .surface(SurfaceKind::Chrome)
             .edge_rule(true)

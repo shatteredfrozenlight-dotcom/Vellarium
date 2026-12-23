@@ -7862,6 +7862,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "vellarium-crypt"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "chacha20poly1305",
+ "hex",
+ "rand_core 0.6.4",
+ "zeroize",
+]
+
+[[package]]
 name = "vello_common"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7892,17 +7903,6 @@ dependencies = [
  "rayon",
  "thread_local",
  "vello_common",
-]
-
-[[package]]
-name = "vellum-crypt"
-version = "0.1.0"
-dependencies = [
- "argon2",
- "chacha20poly1305",
- "hex",
- "rand_core 0.6.4",
- "zeroize",
 ]
 
 [[package]]
@@ -8878,7 +8878,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "vellum-crypt",
+ "vellarium-crypt",
  "winapi-util",
  "winsafe",
  "wordcraft-doc",

@@ -117,7 +117,7 @@ impl Session {
             goal_x,
             page_hint,
             registry,
-            author: "Vellum User".into(),
+            author: "Vellarium User".into(),
             initials: String::new(),
             painter: None,
             copied_format: None,

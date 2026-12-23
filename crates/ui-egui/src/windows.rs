@@ -60,10 +60,10 @@ fn channel_title(name: &str, dirty: bool, app: &str) -> String {
 mod channel_title_tests {
     #[test]
     fn the_channel_name_stays_in_every_document_title() {
-        assert_eq!(super::channel_title("Document1", false, "Vellum"), "Document1 - Vellum");
-        assert_eq!(super::channel_title("Document1", true, "Vellum"), "Document1 • - Vellum");
-        assert_eq!(super::channel_title("Letter", false, "Vellum Nightly"), "Letter - Vellum Nightly");
-        assert_eq!(super::channel_title("Letter", true, "Vellum Nightly"), "Letter • - Vellum Nightly");
+        assert_eq!(super::channel_title("Document1", false, "Vellarium"), "Document1 - Vellarium");
+        assert_eq!(super::channel_title("Document1", true, "Vellarium"), "Document1 • - Vellarium");
+        assert_eq!(super::channel_title("Letter", false, "Vellarium Nightly"), "Letter - Vellarium Nightly");
+        assert_eq!(super::channel_title("Letter", true, "Vellarium Nightly"), "Letter • - Vellarium Nightly");
     }
 }
 
@@ -575,7 +575,7 @@ impl WordApp {
         title(&name, self.session.dirty)
     }
 
-    /// The title of window `id` as `menu` gives it; `Vellum` for a window with no document.
+    /// The title of window `id` as `menu` gives it; `Vellarium` for a window with no document.
     fn title_in(menu: &WindowMenu, id: WindowId) -> String {
         match menu.get(id).filter(|e| !e.title.is_empty()) {
             Some(e) => title(&e.title, e.dirty),

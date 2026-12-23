@@ -1,5 +1,5 @@
 //! The file an embedded object holds (#8823): a workbook, document or other file a Word document
-//! carries inside it, shown as its preview picture. Vellum keeps the file untouched in
+//! carries inside it, shown as its preview picture. Vellarium keeps the file untouched in
 //! [`wordcraft_doc::Document::passthrough`]; these commands hand a copy of it to the user.
 
 use std::sync::Arc;

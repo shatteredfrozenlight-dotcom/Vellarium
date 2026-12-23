@@ -114,7 +114,7 @@ impl WordForm for ResetDefaultsForm {
 
     fn body(&mut self, ui: &mut Ui, _cx: &mut FormCx<'_, '_>, _asks: &mut Vec<Asks>) -> bool {
         Text::new(Label::from(
-            tl!("New documents will use Vellum's built-in formatting. Your saved defaults can't be recovered. Reset?").to_string(),
+            tl!("New documents will use Vellarium's built-in formatting. Your saved defaults can't be recovered. Reset?").to_string(),
         ))
         .show(ui);
         true

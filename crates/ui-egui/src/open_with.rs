@@ -7,7 +7,7 @@
 //! app chooser: the desktop portal's `OpenURI.OpenFile` with `ask` on Linux, `OpenWith.exe` on
 //! Windows. Elsewhere there is no chooser to hand it to, and the user saves a copy instead.
 //!
-//! The copy stays in the temporary folder: Vellum can't tell when the other app is done
+//! The copy stays in the temporary folder: Vellarium can't tell when the other app is done
 //! with it, and the system clears the folder in time.
 
 use std::path::{Path, PathBuf};
@@ -295,7 +295,7 @@ fn show_chooser(path: &Path, _parent: &str) -> Result<(), String> {
 
 #[cfg(not(any(target_os = "linux", windows)))]
 fn show_chooser(_path: &Path, _parent: &str) -> Result<(), String> {
-    Err("this system has no app chooser Vellum can use".into())
+    Err("this system has no app chooser Vellarium can use".into())
 }
 
 impl WordApp {

@@ -359,7 +359,7 @@ fn unseal_copy(sealed: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
 /// Room the vault's seal adds around a recovery copy (header, nonce, wrapped file key, tag).
 const SEAL_OVERHEAD: u64 = 4096;
 fn read_snapshot(path: &Path) -> Result<Snapshot, String> {
-    // Vellum: every recovery copy is sealed by the vault, so it is read whole, opened in memory
+    // Vellarium: every recovery copy is sealed by the vault, so it is read whole, opened in memory
     // (the plain copy is wiped when dropped) and only then parsed.
     let sealed = read_bounded_bytes(path, MAX_BYTES + SEAL_OVERHEAD)?;
     let plain = unseal_copy(&sealed)?;
@@ -804,7 +804,7 @@ impl Store {
         let tmp = dir.join(format!("pending-{}.tmp", new_id()?));
         let final_path = dir.join(format!("snapshot-{:020}.json", s.generation));
         let result = (|| -> Result<(), SaveError> {
-            // Vellum: the copy is encoded in memory, sealed by the vault, and only the sealed bytes
+            // Vellarium: the copy is encoded in memory, sealed by the vault, and only the sealed bytes
             // reach the disk. A locked vault fails the write (retried once it is open again).
             let mut plain = zeroize::Zeroizing::new(Vec::new());
             {

@@ -1,7 +1,7 @@
 //! The vault screen. It covers the whole window in three cases:
 //!
 //! * **Create**: the first run, before there is a vault. The passphrase is asked twice.
-//! * **Unlock**: every start, and after File › Lock Vellum or the idle auto-lock. Nothing of the
+//! * **Unlock**: every start, and after File › Lock Vellarium or the idle auto-lock. Nothing of the
 //!   app runs or shows until the vault opens; files named at start wait here and open after.
 //! * **Change**: File › Change Passphrase. The current passphrase is checked against the vault
 //!   file, then the new one is asked twice. Cancel (or Escape) goes back to the document.
@@ -61,7 +61,7 @@ impl Gate {
         gate
     }
 
-    /// After Lock Vellum or the idle lock: the key is already wiped.
+    /// After Lock Vellarium or the idle lock: the key is already wiped.
     pub fn locked() -> Self {
         Self::with(Mode::Unlock)
     }
@@ -118,7 +118,7 @@ impl Gate {
         let muted = egui::Color32::from_rgb(0xB4, 0xB0, 0xAD);
         let mut go = false;
         let mut cancel = self.mode == Mode::Change && ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        egui::Area::new(egui::Id::unique("vellum-unlock")).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(&ctx, |ui| {
+        egui::Area::new(egui::Id::unique("vellarium-unlock")).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(&ctx, |ui| {
             egui::Frame::new()
                 .fill(egui::Color32::from_rgba_unmultiplied(18, 19, 24, 232))
                 .stroke(egui::Stroke::new(1.0, egui::Color32::from_white_alpha(28)))
@@ -134,7 +134,7 @@ impl Gate {
                     v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_white_alpha(70));
                     v.widgets.active.bg_stroke = egui::Stroke::new(1.0, accent);
                     ui.vertical_centered(|ui| {
-                        ui.label(egui::RichText::new("Vellum").size(38.0).strong().color(accent));
+                        ui.label(egui::RichText::new("Vellarium").size(38.0).strong().color(accent));
                         ui.add_space(4.0);
                         let line = match self.mode {
                             Mode::Create => "Create the passphrase that seals your documents.",

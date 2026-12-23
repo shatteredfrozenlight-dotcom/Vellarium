@@ -159,7 +159,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) -> RibbonOutput<String> {
     let ends = [
         // The strip lays these out start to end, so Share, the old strip's outermost button, comes last. Comments and
         // Editing are plain (ghost) buttons, as in v0.18.1; Share is a filled accent button.
-        // Vellum: the printed sheet beside the document, on and off from here.
+        // Vellarium: the printed sheet beside the document, on and off from here.
         StripEnd::command(tl!("Preview").to_string(), IconSpec::svg(IconId::new("print")), CommandRef::new("view.printPreviewPane")),
         StripEnd::command(tl!("Comments").to_string(), IconSpec::svg(IconId::new("comment")), CommandRef::new("view.commentsPane")),
         StripEnd::menu(editing_label.to_string(), IconSpec::svg(IconId::new("wordcraft.pencil")), &modes),

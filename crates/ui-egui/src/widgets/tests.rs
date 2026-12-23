@@ -215,7 +215,7 @@ fn drawn_buttons_fade_in_on_hover_and_darken_while_pressed() {
     assert_eq!(fill_after, None, "Save button must clear hover fill after unhovering");
 }
 
-/// #7317 / #8447 / #8778: Vellum's `font_box` warns with `MissingAdvice::AddFont` for an
+/// #7317 / #8447 / #8778: Vellarium's `font_box` warns with `MissingAdvice::AddFont` for an
 /// uninstalled family, updates the popup list on the same frame as each keystroke, shows the
 /// Recently Used Fonts section again when cleared, places `Add Font…` last, and picking `Add Font…`
 /// runs `font.add` without changing the family.
@@ -325,7 +325,7 @@ fn the_typed_list_shows_on_the_frame_of_the_keystroke() {
         }
     }
 
-    // Clearing `"int"` restores the full list with Vellum's `Add Font…` action row last.
+    // Clearing `"int"` restores the full list with Vellarium's `Add Font…` action row last.
     for _ in 0..3 {
         send(&mut h, erase());
     }
@@ -353,7 +353,7 @@ fn the_typed_list_shows_on_the_frame_of_the_keystroke() {
         }
         scroll_down(&mut h);
     }
-    assert!(h.query_by_role_and_label(Role::TreeItem, "Add Font…").is_some(), "expected Vellum's Add Font… action row in font_box's cleared list");
+    assert!(h.query_by_role_and_label(Role::TreeItem, "Add Font…").is_some(), "expected Vellarium's Add Font… action row in font_box's cleared list");
     scroll_down(&mut h);
     let rows = visible_rows(&h);
     assert!(rows.len() >= 2, "expected font families above Add Font… in the list, got {rows:?}");

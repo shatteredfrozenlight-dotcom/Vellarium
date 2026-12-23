@@ -118,7 +118,7 @@ fn non_latin_names_in_the_recover_list_get_a_face() {
             "version": 1, "generation": 1, "info": {"id": id, "name": name, "savedAt": "2026-10-11T10:42:00Z"},
             "document": wordcraft_doc::Document::from_text("Recovered work")
         });
-        // Vellum seals every recovery copy with the vault, so the fixture is sealed too.
+        // Vellarium seals every recovery copy with the vault, so the fixture is sealed too.
         wordcraft_engine::vault::open_test_vault();
         let sealed = wordcraft_engine::vault::seal(&serde_json::to_vec(&snapshot).unwrap()).unwrap();
         std::fs::write(root.join(id).join("snapshot-00000000000000000001.json"), sealed).unwrap();
@@ -1879,7 +1879,7 @@ fn a_command_line_file_still_asks_for_its_password_after_the_startup_document_is
     assert!(body_text(&a).contains("Locked away"), "{}", body_text(&a));
 }
 
-/// A template Vellum can be handed, saved by the engine with `text` (and `password`).
+/// A template Vellarium can be handed, saved by the engine with `text` (and `password`).
 fn template_file(path: &std::path::Path, text: &str, password: Option<&str>) -> Vec<u8> {
     let mut s = Session::new(wordcraft_doc::Document::from_text(text));
     s.run("file.save", &json!({"path": path.to_string_lossy(), "password": password})).unwrap();
@@ -2240,7 +2240,7 @@ fn title_and_account_buttons_work() {
         (Role::Button, "Undo History"),
         (Role::Button, "Customize Quick Access Toolbar"),
         (Role::Button, "Document1 \u{2014} Not saved"),
-        (Role::Button, "Vellum User"),
+        (Role::Button, "Vellarium User"),
     ] {
         assert!(h.query_by_role_and_label(role, label).is_some(), "title bar missing {role:?} {label:?}");
     }
@@ -2288,7 +2288,7 @@ fn title_and_account_buttons_work() {
     assert!(h.state().dialog_host.open_dialogs().is_empty());
     assert_eq!(h.state().title_stem(), long_name.trim());
 
-    h.get_by_role_and_label(Role::Button, "Vellum User").click();
+    h.get_by_role_and_label(Role::Button, "Vellarium User").click();
     h.run_steps(2);
     assert!(h.state().ui.backstage);
     assert_eq!(h.state().ui.backstage_page, "options");
@@ -2398,7 +2398,7 @@ fn the_paste_button_is_named_without_a_mac_key() {
     assert!(h.query_by_role_and_label(Role::Button, "Paste (⌘V)").is_none(), "no Mac key in its name");
 }
 
-/// Make Vellum the default… (#295) goes through the host's hook and reports the outcome in
+/// Make Vellarium the default… (#295) goes through the host's hook and reports the outcome in
 /// the status bar; without a hook (web, macOS) it's an error and nothing runs.
 #[test]
 fn make_default_app_needs_the_hosts_hook_and_reports_the_outcome() {
@@ -2442,12 +2442,12 @@ fn programmatic_calls_cannot_change_the_default_apps() {
     assert_eq!(calls.get(), 0, "the hook never ran");
 }
 
-/// File › Options shows Make Vellum the default… only when the host can do it (#295), and
+/// File › Options shows Make Vellarium the default… only when the host can do it (#295), and
 /// the button runs the host's hook.
 #[test]
 fn the_default_app_button_shows_only_with_the_hosts_hook() {
     use egui_kittest::kittest::Queryable;
-    const LABEL: &str = "Make Vellum the default for Word documents…";
+    const LABEL: &str = "Make Vellarium the default for Word documents…";
     for hook in [false, true] {
         let calls = std::rc::Rc::new(std::cell::Cell::new(0));
         let mut a = app();

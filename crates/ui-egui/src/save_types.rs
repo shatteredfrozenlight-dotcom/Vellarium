@@ -36,7 +36,7 @@ pub fn save_filters(name: &str) -> Vec<FileFilter> {
 /// A readable name for a save format's extension.
 fn format_name(ext: &str) -> String {
     match ext {
-        "vellum" => "Vellum Document, encrypted".into(),
+        "vellarium" => "Vellarium Document, encrypted".into(),
         "docx" => "Word Document".into(),
         "docm" => "Word Macro-Enabled Document".into(),
         "dotx" => "Word Template".into(),

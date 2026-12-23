@@ -25,7 +25,7 @@ const MAX_FONTS_PER_PICK: usize = 2000;
 /// Picture suffixes shared by native/web choosers, drop dispatch and copied-file paste.
 pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "wmf", "emf"];
 const DOCUMENTS: &[&str] =
-    &["vellum", "docx", "docm", "dotx", "dotm", "doc", "dot", "odt", "ott", "fodt", "rtf", "txt", "md", "html", "htm", "mht", "mhtml", "tex", "json", "xml"];
+    &["vellarium", "docx", "docm", "dotx", "dotm", "doc", "dot", "odt", "ott", "fodt", "rtf", "txt", "md", "html", "htm", "mht", "mhtml", "tex", "json", "xml"];
 
 /// The file types Open offers, as (label, extensions; `*` is any file): pictures for Insert/Change
 /// Picture, recipient lists for Select Recipients › Use an Existing List…, documents otherwise.
@@ -35,7 +35,7 @@ pub fn open_filters(purpose: &str) -> &'static [(&'static str, &'static [&'stati
         "font" => &[("Fonts", wordcraft_fonts::FONT_FILE_EXTS)],
         "sources" => &[("Word sources", &["xml"]), ("All files", &["*"])],
         "recipients" => &[("Recipient lists", wordcraft_engine::cmd::mailings::RECIPIENT_EXTENSIONS), ("All files", &["*"])],
-        _ => &[("Documents", DOCUMENTS), ("Vellum document", &["vellum"]), ("Word document", &["docx"]), ("All files", &["*"])],
+        _ => &[("Documents", DOCUMENTS), ("Vellarium document", &["vellarium", "vellum"]), ("Word document", &["docx"]), ("All files", &["*"])],
     }
 }
 
@@ -774,7 +774,7 @@ impl WordApp {
     }
 
     /// The request that asks where to save a copy in export format `ext`: the format's name and type,
-    /// so the chooser's type menu shows it. Also what Browse in Vellum… asks again for a pending export.
+    /// so the chooser's type menu shows it. Also what Browse in Vellarium… asks again for a pending export.
     pub(crate) fn export_request(&self, ext: &str) -> PickRequest {
         let file_ext = crate::print_page::export_file_ext(ext).to_string();
         let name = format!("{}.{}", self.title_stem(), file_ext);
@@ -911,7 +911,7 @@ mod picture_dispatch_tests {
             // Routing depends on the supplied name; the insertion decoder probes these PNG bytes.
             let bytes = crate::paste_picture::png_from_rgba(4, 4, vec![200; 4 * 4 * 4]).unwrap();
             let files = Arc::new(ScriptedFiles::held());
-            let host = Host::builder(AppInfo { id: "wordcraft-test", name: "Vellum", version: "0" }).files(files.clone()).build();
+            let host = Host::builder(AppInfo { id: "wordcraft-test", name: "Vellarium", version: "0" }).files(files.clone()).build();
             let session = wordcraft_engine::Session::new(wordcraft_doc::Document::new());
             let mut app = WordApp::new(session, crate::Services::default()).with_host(Arc::new(host));
             let document = app.session.document_id();

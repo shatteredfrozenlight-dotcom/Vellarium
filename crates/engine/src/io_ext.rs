@@ -150,7 +150,7 @@ pub(crate) fn export_pdf(
 
 /// A UTC date and time (a `Z` or an offset) as Word writes `w:date`: the wall-clock time in the
 /// zone `zone` gives for an instant (seconds east of UTC), with a `Z` Word writes but doesn't
-/// mean. Word read the UTC dates Vellum wrote as local time, shifted by the user's offset from
+/// mean. Word read the UTC dates Vellarium wrote as local time, shifted by the user's offset from
 /// UTC (#6851). None for anything else (no zone or no time of day, before 1970, unreadable).
 pub(crate) fn word_date(date: &str, zone: impl Fn(u64) -> i64) -> Option<String> {
     let utc = u64::try_from(chrono::DateTime::parse_from_rfc3339(date.trim()).ok()?.timestamp()).ok()?;

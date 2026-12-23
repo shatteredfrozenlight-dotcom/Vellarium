@@ -1,6 +1,6 @@
-//! The app id every Vellum OS window carries and the channel its title shows: the root window
+//! The app id every Vellarium OS window carries and the channel its title shows: the root window
 //! (`main.rs`), the runtime's windows (`InstallSpec::app_id`) and the document windows
-//! (`craft::window`), so docks show the Vellum icon on them and Wayland compositors' window
+//! (`craft::window`), so docks show the Vellarium icon on them and Wayland compositors' window
 //! rules can match them. Without one the app id is empty.
 
 /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
@@ -43,8 +43,8 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
-        LaunchIdentity::Stable => "Vellum",
-        LaunchIdentity::NightlyV1 => "Vellum Nightly",
+        LaunchIdentity::Stable => "Vellarium",
+        LaunchIdentity::NightlyV1 => "Vellarium Nightly",
     }
 }
 
@@ -69,7 +69,7 @@ mod tests {
 
     #[test]
     fn the_channel_names_are_distinct_and_keep_the_stable_name() {
-        assert_eq!(name_for(LaunchIdentity::Stable), "Vellum");
-        assert_eq!(name_for(LaunchIdentity::NightlyV1), "Vellum Nightly");
+        assert_eq!(name_for(LaunchIdentity::Stable), "Vellarium");
+        assert_eq!(name_for(LaunchIdentity::NightlyV1), "Vellarium Nightly");
     }
 }

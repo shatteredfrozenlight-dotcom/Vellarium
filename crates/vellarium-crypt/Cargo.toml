@@ -1,11 +1,11 @@
 [package]
-name = "vellum-crypt"
+name = "vellarium-crypt"
 publish = false
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.95"
 license = "MIT OR Apache-2.0"
-description = "Per-file envelope encryption for Vellum: Argon2id + XChaCha20-Poly1305."
+description = "Per-file envelope encryption for Vellarium: Argon2id + XChaCha20-Poly1305."
 
 [lints.rust]
 unsafe_code = "forbid"

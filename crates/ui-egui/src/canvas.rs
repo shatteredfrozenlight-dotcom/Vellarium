@@ -713,7 +713,7 @@ pub(crate) fn mark_areas(app: &mut WordApp, layout: &DocLayout, selected: &[(usi
     areas
 }
 
-/// The navigation options of Vellum's canvas: the document wheel scheme, the document wheel notch
+/// The navigation options of Vellarium's canvas: the document wheel scheme, the document wheel notch
 /// ([`crate::scroll::NOTCH_PX`]), eased wheel scrolling when animations are enabled, and middle-click autoscroll
 /// where the platform has the gesture (not macOS, iOS or the web, whose middle button has its own meaning).
 fn navigation_options(animations: bool) -> NavigationOptions {

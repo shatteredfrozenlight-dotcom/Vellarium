@@ -1,4 +1,4 @@
-# cargo-deny policy for Vellum.   Run: `cargo deny check`
+# cargo-deny policy for Vellarium.   Run: `cargo deny check`
 #
 # Verified against the real WordCraft workspace (cargo-deny 0.22). On the UNMODIFIED fork, expect:
 #   licenses  ok
