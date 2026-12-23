@@ -125,15 +125,14 @@ fn recovery_fixture() -> (WordApp, std::path::PathBuf) {
     let id = "0123456789abcdef0123456789abcdef";
     let dir = root.join(id);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("snapshot-00000000000000000001.json"),
-        serde_json::to_vec(&json!({
-            "version": 1, "generation": 1, "info": {"id": id, "name": "Synthetic draft", "savedAt": "2026-10-11T10:42:00Z"},
-            "document": wordcraft_doc::Document::from_text("Recovered synthetic work")
-        }))
-        .unwrap(),
-    )
+    // Vellum seals every recovery copy with the vault, so the fixture is sealed too.
+    wordcraft_engine::vault::open_test_vault();
+    let plain = serde_json::to_vec(&json!({
+        "version": 1, "generation": 1, "info": {"id": id, "name": "Synthetic draft", "savedAt": "2026-10-11T10:42:00Z"},
+        "document": wordcraft_doc::Document::from_text("Recovered synthetic work")
+    }))
     .unwrap();
+    std::fs::write(dir.join("snapshot-00000000000000000001.json"), wordcraft_engine::vault::seal(&plain).unwrap()).unwrap();
     let mut app = new_app();
     app.ui.language = "en".into();
     (app, root)
@@ -142,6 +141,7 @@ fn recovery_fixture() -> (WordApp, std::path::PathBuf) {
 #[cfg(not(target_arch = "wasm32"))]
 fn recovery_app() -> (WordApp, std::path::PathBuf) {
     let (mut app, root) = recovery_fixture();
+    wordcraft_engine::vault::open_test_vault();
     app.session.enable_recovery(root.clone(), std::sync::Arc::new(|| {})).unwrap();
     (app, root)
 }
@@ -201,6 +201,7 @@ fn pending_recovery_harness(app: WordApp, root: &std::path::Path) -> (egui_kitte
     let mut h = crate::test_harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_eframe(move |_| GateApp { app, poll: gate });
     h.run_steps(4);
     poll.set(false);
+    wordcraft_engine::vault::open_test_vault();
     h.state_mut().session.enable_recovery(root.to_path_buf(), std::sync::Arc::new(|| {})).unwrap();
     assert!(!h.state().session.recovery_ready());
     (h, poll)

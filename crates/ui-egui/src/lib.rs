@@ -384,6 +384,15 @@ fn applied_font(id: &str, params: &Value) -> Option<String> {
     let name = name.as_str()?.trim();
     (!name.is_empty()).then(|| name.to_string())
 }
+/// What the File menu asks of the vault; the desktop app shows its vault screen for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VaultRequest {
+    /// Wipe the key and cover the window until the passphrase is typed again.
+    Lock,
+    /// Ask for the current passphrase and a new one.
+    ChangePassphrase,
+}
+
 
 /// Settings saved before #838 kept the measurement unit as `editing.units`, which defaulted to
 /// inches; it now lives in `editing.measurementUnits`, and no value there follows the region. A
@@ -506,6 +515,8 @@ pub struct WordApp {
     /// then the whole window drawn in software, so animations that follow the system stop
     /// ([`WordApp::set_software_drawing`]).
     software_drawing: bool,
+    /// File › Lock Vellum or Change Passphrase, for the desktop app's vault screen to take up.
+    pub vault_request: Option<VaultRequest>,
     /// The most pixels per point Auto may draw at on this screen ([`theme::auto_scale_limit`], #4030).
     auto_scale_limit: f32,
     /// A pre-#822 interface size (percent on top of the display scale) waiting for the first frame

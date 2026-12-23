@@ -338,17 +338,33 @@ fn new_id() -> Result<String, String> {
 fn generation(path: &Path) -> Option<u64> {
     path.file_name()?.to_str()?.strip_prefix("snapshot-")?.strip_suffix(".json")?.parse().ok()
 }
+/// Seals a recovery copy with the vault. This module's own unit tests run with no vault open, so
+/// there (and only there) the copy is kept as it is; the app always seals.
+#[cfg(not(test))]
+fn seal_copy(plain: &[u8]) -> Result<Vec<u8>, String> {
+    crate::vault::seal(plain)
+}
+#[cfg(test)]
+fn seal_copy(plain: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(plain.to_vec())
+}
+#[cfg(not(test))]
+fn unseal_copy(sealed: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+    crate::vault::unseal(sealed)
+}
+#[cfg(test)]
+fn unseal_copy(sealed: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+    Ok(zeroize::Zeroizing::new(sealed.to_vec()))
+}
+/// Room the vault's seal adds around a recovery copy (header, nonce, wrapped file key, tag).
+const SEAL_OVERHEAD: u64 = 4096;
 fn read_snapshot(path: &Path) -> Result<Snapshot, String> {
-    let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if !meta.is_file() || meta.len() > MAX_BYTES {
-        return Err("not a regular recovery file, or it exceeds 256 MiB".into());
-    }
-    let mut file = File::open(path).map_err(|e| e.to_string())?;
-    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
-        return Err("not a regular recovery file".into());
-    }
+    // Vellum: every recovery copy is sealed by the vault, so it is read whole, opened in memory
+    // (the plain copy is wiped when dropped) and only then parsed.
+    let sealed = read_bounded_bytes(path, MAX_BYTES + SEAL_OVERHEAD)?;
+    let plain = unseal_copy(&sealed)?;
     // Snapshot wraps Document one JSON level deeper than a native `.json` file.
-    let s: Snapshot = crate::io::read_json_file_bounded(&mut file, MAX_BYTES, crate::io::NATIVE_MAX_DEPTH + 1)?;
+    let s: Snapshot = crate::io::read_json_bytes_bounded(&plain, MAX_BYTES, crate::io::NATIVE_MAX_DEPTH + 1)?;
     if s.version != 1 || !id_ok(&s.info.id) {
         return Err("unsupported recovery file".into());
     }
@@ -788,14 +804,22 @@ impl Store {
         let tmp = dir.join(format!("pending-{}.tmp", new_id()?));
         let final_path = dir.join(format!("snapshot-{:020}.json", s.generation));
         let result = (|| -> Result<(), SaveError> {
-            let file = private_file(&tmp, true).map_err(|e| e.to_string())?;
-            let mut writer = Limited { inner: BufWriter::new(file), remaining: limit, exceeded: false };
-            let written = serde_json::to_writer(&mut writer, &s).map_err(|e| e.to_string()).and_then(|()| writer.flush().map_err(|e| e.to_string()));
-            if let Err(e) = written {
-                return Err(SaveError { message: e, permanent: writer.exceeded });
+            // Vellum: the copy is encoded in memory, sealed by the vault, and only the sealed bytes
+            // reach the disk. A locked vault fails the write (retried once it is open again).
+            let mut plain = zeroize::Zeroizing::new(Vec::new());
+            {
+                let mut writer = Limited { inner: &mut *plain, remaining: limit, exceeded: false };
+                if let Err(e) = serde_json::to_writer(&mut writer, &s) {
+                    return Err(SaveError { message: e.to_string(), permanent: writer.exceeded });
+                }
             }
-            writer.inner.get_ref().sync_all().map_err(|e| e.to_string())?;
-            drop(writer);
+            let sealed = seal_copy(&plain)?;
+            drop(plain);
+            let file = private_file(&tmp, true).map_err(|e| e.to_string())?;
+            let mut out = BufWriter::new(file);
+            out.write_all(&sealed).and_then(|()| out.flush()).map_err(|e| e.to_string())?;
+            out.get_ref().sync_all().map_err(|e| e.to_string())?;
+            drop(out);
             // The copy was written and synchronized; one that does not decode back to the same
             // document fails the same way every time.
             let check = read_snapshot(&tmp).map_err(SaveError::permanent)?;

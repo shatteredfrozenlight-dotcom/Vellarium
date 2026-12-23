@@ -147,6 +147,8 @@ pub struct Prefs {
     pub recent_count: usize,
     /// File › Options › General: show the mini toolbar over a selection.
     pub mini_toolbar: bool,
+    /// Lock Vellum after this many idle minutes; 0 never locks by itself.
+    pub auto_lock_minutes: u32,
     /// File › Options › Advanced › Editing: moving a picture or shape snaps it to alignment
     /// guides (on by default; Alt moves freely).
     pub alignment_guides: bool,
@@ -249,6 +251,7 @@ impl Default for Prefs {
             options_pane: "general".into(),
             recent_count: 12,
             mini_toolbar: true,
+            auto_lock_minutes: 15,
             alignment_guides: true,
             start_screen: true,
             print_backgrounds: false,

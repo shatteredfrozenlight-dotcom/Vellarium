@@ -662,9 +662,12 @@ impl WordApp {
         // On desktop the open document goes to the front of the list after every command. The recent
         // commands (`ui.recentRemove`, `ui.recentClear`) return from `ui_command` before this
         // runs, so taking a document off the list is never undone by the re-add (#2716).
+        // Vellum: a vault document never goes on the list: its name would sit readable in the
+        // settings file, beside the sealed document.
         if !self.browser_saves()
             && let Some(p) = self.session.path.as_ref().map(|p| p.to_string_lossy().to_string())
             && self.ui.recent.first() != Some(&p)
+            && !wordcraft_engine::vault::is_vault_document(&p)
         {
             self.ui.recent.retain(|r| *r != p);
             self.ui.recent.insert(0, p);
@@ -922,6 +925,15 @@ impl WordApp {
                 let dark = p.get("value").and_then(Value::as_bool).unwrap_or(!self.ui_is_dark());
                 self.ui.theme = if dark { theme::Appearance::Dark } else { theme::Appearance::Light };
                 json!({"dark": dark, "theme": self.ui.theme.code()})
+            }
+            // File › Lock Vellum and Change Passphrase: the desktop app's vault screen takes these up.
+            "ui.lockVault" => {
+                self.vault_request = Some(crate::VaultRequest::Lock);
+                json!({})
+            }
+            "ui.changePassphrase" => {
+                self.vault_request = Some(crate::VaultRequest::ChangePassphrase);
+                json!({})
             }
             "ui.glassTheme" => {
                 // View › Interface Theme and File › Options: a glass preset by its code; it brings back
@@ -1593,6 +1605,8 @@ pub(crate) fn works_without_document(id: &str) -> bool {
             | "ui.dark"
             | "ui.theme"
             | "ui.glassTheme"
+            | "ui.lockVault"
+            | "ui.changePassphrase"
             | "ui.interfaceSize"
             | "ui.resetInterfaceSize"
             | "ui.animations"

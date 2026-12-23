@@ -57,7 +57,7 @@ fn with_open_filters(mut request: PickRequest, purpose: &str) -> PickRequest {
 #[cfg(not(target_arch = "wasm32"))]
 /// The vault folder, where Open and Save start when no default location is set.
 fn vault_folder() -> Option<std::path::PathBuf> {
-    wordcraft_engine::vault::dir().filter(|d| d.is_dir())
+    wordcraft_engine::vault::default_folder()
 }
 
 pub(crate) fn with_default_folder(req: PickRequest, saved: Option<&str>, has_path: bool) -> PickRequest {

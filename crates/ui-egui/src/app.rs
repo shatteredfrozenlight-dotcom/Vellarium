@@ -128,6 +128,7 @@ impl WordApp {
             capture_token: 0,
             native_scale: 1.0,
             software_drawing: false,
+            vault_request: None,
             auto_scale_limit: f32::INFINITY,
             legacy_interface_size: None,
             applied_editing: None,

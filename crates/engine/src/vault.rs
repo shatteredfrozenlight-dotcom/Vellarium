@@ -25,15 +25,36 @@ fn held() -> std::sync::MutexGuard<'static, Option<Vault>> {
     VAULT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The format a new document is saved in: sealed while the vault is open (always, in the app once
-/// it is unlocked), else a Word document (tests and tools without a vault).
+static SEAL_NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The desktop app turns this on once the vault is open: new documents are then saved sealed.
+pub fn seal_new_documents(on: bool) {
+    SEAL_NEW.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The format a new document is saved in: sealed in the app (once [`seal_new_documents`] is on,
+/// and the vault is open), else a Word document (tests and tools without the vault screen).
 pub fn new_document_ext() -> &'static str {
-    if is_unlocked() { EXT } else { "docx" }
+    if SEAL_NEW.load(std::sync::atomic::Ordering::Relaxed) && is_unlocked() { EXT } else { "docx" }
+}
+
+/// Where Open and Save start when no default folder is set: the vault folder, in the app (once
+/// [`seal_new_documents`] is on) and when it exists.
+pub fn default_folder() -> Option<PathBuf> {
+    if !SEAL_NEW.load(std::sync::atomic::Ordering::Relaxed) {
+        return None;
+    }
+    dir().filter(|d| d.is_dir())
+}
+
+/// Whether `path` names a vault document (`.vellum`).
+pub fn is_vault_document(path: &str) -> bool {
+    std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case(EXT))
 }
 
 /// The vault folder, whether or not it exists yet.
 pub fn dir() -> Option<PathBuf> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     if let Some(d) = TEST_DIR.lock().unwrap_or_else(PoisonError::into_inner).clone() {
         return Some(d);
     }
@@ -81,6 +102,24 @@ pub fn unlock(passphrase: &str) -> Result<(), String> {
     let vault = storage::open_vault(&dir, passphrase.as_bytes(), KeyPolicy::PerSession).map_err(message)?;
     *held() = Some(vault);
     Ok(())
+}
+
+/// Change the passphrase. `current` is checked against the vault file first, so someone at an
+/// unlocked window can't change it without knowing it. Only the wrapped master key is rewritten:
+/// every document stays as it is, and opens with the new passphrase.
+pub fn change_passphrase(current: &str, new: &str) -> Result<(), String> {
+    if new.chars().count() < MIN_PASSPHRASE_CHARS {
+        return Err(format!("Use at least {MIN_PASSPHRASE_CHARS} characters."));
+    }
+    let dir = dir().ok_or("There is no home folder for the vault.")?;
+    let mut check = storage::open_vault(&dir, current.as_bytes(), KeyPolicy::PerSession).map_err(|e| match e {
+        CryptError::WrongPassphrase | CryptError::DecryptFailed => "The current passphrase isn't right.".to_string(),
+        other => message(other),
+    })?;
+    check.lock();
+    let mut guard = held();
+    let vault = guard.as_mut().ok_or_else(|| message(CryptError::Locked))?;
+    storage::change_passphrase(&dir, vault, new.as_bytes()).map_err(message)
 }
 
 /// Forget the key (it is wiped from memory). Call when the app quits.
@@ -151,6 +190,14 @@ mod tests {
         assert!(crate::io::open_bytes("Handbook.vellum", &file).is_err(), "locked: it can't be opened");
         assert!(crate::io::save_bytes("Handbook.vellum", &doc).is_err(), "locked: nothing is written");
         unlock("correct horse battery").unwrap();
+        // A new passphrase: the old one stops working, every document still opens.
+        assert!(change_passphrase("not the passphrase", "a brand new passphrase").is_err(), "the current one is checked");
+        assert!(change_passphrase("correct horse battery", "short").is_err());
+        change_passphrase("correct horse battery", "a brand new passphrase").unwrap();
+        lock();
+        assert!(unlock("correct horse battery").is_err(), "the old passphrase no longer opens it");
+        unlock("a brand new passphrase").unwrap();
+        assert!(crate::io::open_bytes("Handbook.vellum", &file).is_ok(), "documents open with the new one");
         lock();
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -161,5 +208,19 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) static TEST_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// For the interface's tests (the `test-support` feature, never in a build of the app): one
+/// throwaway vault in a scratch folder, created and opened once for the whole test process, so
+/// what seals (recovery copies, `.vellum` saves) works there as it does after unlocking.
+#[cfg(feature = "test-support")]
+pub fn open_test_vault() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let dir = std::env::temp_dir().join(format!("vellum-ui-test-vault-{}", std::process::id())).join("vault");
+        let _ = std::fs::remove_dir_all(&dir);
+        *TEST_DIR.lock().unwrap_or_else(PoisonError::into_inner) = Some(dir);
+        create("interface test passphrase").expect("test vault");
+    });
+}

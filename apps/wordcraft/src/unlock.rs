@@ -1,53 +1,114 @@
-//! The unlock screen: the first thing Vellum shows. Nothing opens until the vault does: files
-//! named on the command line or handed over by the desktop wait here and open once it is unlocked.
-//! On the first run it creates the vault instead, asking for the passphrase twice.
+//! The vault screen. It covers the whole window in three cases:
 //!
-//! The passphrase lives in zeroizing strings and is wiped as soon as it has been used.
+//! * **Create**: the first run, before there is a vault. The passphrase is asked twice.
+//! * **Unlock**: every start, and after File › Lock Vellum or the idle auto-lock. Nothing of the
+//!   app runs or shows until the vault opens; files named at start wait here and open after.
+//! * **Change**: File › Change Passphrase. The current passphrase is checked against the vault
+//!   file, then the new one is asked twice. Cancel (or Escape) goes back to the document.
+//!
+//! Passphrases live in zeroizing strings and are wiped as soon as they have been used.
 
 use wordcraft_engine::vault;
 use wordcraft_ui_egui::theme::glass::{self, GlassSettings};
 use zeroize::Zeroizing;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Create,
+    Unlock,
+    Change,
+}
+
 /// The screen's state, and the files waiting for the vault.
 pub struct Gate {
+    pub mode: Mode,
+    current: Zeroizing<String>,
     pass: Zeroizing<String>,
     confirm: Zeroizing<String>,
     error: Option<String>,
-    /// First run: no vault yet.
-    creating: bool,
     focused: bool,
+    /// Change mode: the passphrase was changed (`true`) or the change cancelled (`false`).
+    pub finished: Option<bool>,
     /// Files to open once unlocked (`text_args`' two lists).
     pub files: Vec<String>,
     pub other_files: Vec<std::path::PathBuf>,
 }
 
+fn empty() -> Zeroizing<String> {
+    Zeroizing::new(String::new())
+}
+
 impl Gate {
-    pub fn new(files: Vec<String>, other_files: Vec<std::path::PathBuf>) -> Self {
+    fn with(mode: Mode) -> Self {
         Gate {
-            pass: Zeroizing::new(String::new()),
-            confirm: Zeroizing::new(String::new()),
+            mode,
+            current: empty(),
+            pass: empty(),
+            confirm: empty(),
             error: None,
-            creating: !vault::exists(),
             focused: false,
-            files,
-            other_files,
+            finished: None,
+            files: Vec::new(),
+            other_files: Vec::new(),
         }
     }
 
-    fn submit(&mut self) {
-        let result = if self.creating {
-            if *self.pass != *self.confirm { Err("The two passphrases don't match.".to_string()) } else { vault::create(&self.pass) }
-        } else {
-            vault::unlock(&self.pass)
-        };
-        // Wiped whether or not it worked: a retry is typed again.
-        self.pass = Zeroizing::new(String::new());
-        self.confirm = Zeroizing::new(String::new());
-        self.error = result.err();
-        self.focused = false;
+    /// At start: creates the vault on the first run, else unlocks it; `files` open after.
+    pub fn at_start(files: Vec<String>, other_files: Vec<std::path::PathBuf>) -> Self {
+        let mut gate = Self::with(if vault::exists() { Mode::Unlock } else { Mode::Create });
+        gate.files = files;
+        gate.other_files = other_files;
+        gate
     }
 
-    /// Draws the screen over the whole window. Returns `true` once the vault is open.
+    /// After Lock Vellum or the idle lock: the key is already wiped.
+    pub fn locked() -> Self {
+        Self::with(Mode::Unlock)
+    }
+
+    /// File › Change Passphrase.
+    pub fn change() -> Self {
+        Self::with(Mode::Change)
+    }
+
+    fn submit(&mut self) {
+        let result = match self.mode {
+            Mode::Create if *self.pass != *self.confirm => Err("The two passphrases don't match.".to_string()),
+            Mode::Create => vault::create(&self.pass),
+            Mode::Unlock => vault::unlock(&self.pass),
+            Mode::Change if *self.pass != *self.confirm => Err("The two new passphrases don't match.".to_string()),
+            Mode::Change => vault::change_passphrase(&self.current, &self.pass),
+        };
+        // Wiped whether or not it worked: a retry is typed again.
+        self.current = empty();
+        self.pass = empty();
+        self.confirm = empty();
+        self.focused = false;
+        match result {
+            Ok(()) => {
+                self.error = None;
+                if self.mode == Mode::Change {
+                    self.finished = Some(true);
+                }
+            }
+            Err(e) => self.error = Some(e),
+        }
+    }
+
+    /// Shown when the window is closed while locked with unsaved work.
+    pub fn say(&mut self, message: &str) {
+        self.error = Some(message.to_string());
+    }
+
+    /// Whether the screen is done: the vault is open (Create, Unlock) or the change is over.
+    pub fn done(&self) -> bool {
+        match self.mode {
+            Mode::Change => self.finished.is_some(),
+            _ => vault::is_unlocked(),
+        }
+    }
+
+    /// Draws the screen over the whole window. Returns [`Gate::done`].
     pub fn show(&mut self, ui: &mut egui::Ui, settings: &GlassSettings) -> bool {
         let ctx = ui.ctx().clone();
         glass::paint_backdrop(&ctx, settings);
@@ -56,6 +117,7 @@ impl Gate {
         let text = egui::Color32::from_rgb(0xEE, 0xEC, 0xEA);
         let muted = egui::Color32::from_rgb(0xB4, 0xB0, 0xAD);
         let mut go = false;
+        let mut cancel = self.mode == Mode::Change && ctx.input(|i| i.key_pressed(egui::Key::Escape));
         egui::Area::new(egui::Id::unique("vellum-unlock")).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(&ctx, |ui| {
             egui::Frame::new()
                 .fill(egui::Color32::from_rgba_unmultiplied(18, 19, 24, 232))
@@ -74,10 +136,10 @@ impl Gate {
                     ui.vertical_centered(|ui| {
                         ui.label(egui::RichText::new("Vellum").size(38.0).strong().color(accent));
                         ui.add_space(4.0);
-                        let line = if self.creating {
-                            "Create the passphrase that seals your documents."
-                        } else {
-                            "Your documents are sealed. Enter your passphrase."
+                        let line = match self.mode {
+                            Mode::Create => "Create the passphrase that seals your documents.",
+                            Mode::Unlock => "Your documents are sealed. Enter your passphrase.",
+                            Mode::Change => "Change your passphrase. Your documents stay as they are.",
                         };
                         ui.label(egui::RichText::new(line).size(14.0).color(muted));
                     });
@@ -92,16 +154,26 @@ impl Gate {
                                 .font(egui::FontId::proportional(15.0)),
                         )
                     };
-                    let first = field(ui, &mut self.pass, "Passphrase");
+                    let mut enter = false;
+                    let mut first = None;
+                    if self.mode == Mode::Change {
+                        let r = field(ui, &mut self.current, "Current passphrase");
+                        enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        first = Some(r);
+                        ui.add_space(8.0);
+                    }
+                    let hint = if self.mode == Mode::Change { "New passphrase" } else { "Passphrase" };
+                    let r = field(ui, &mut self.pass, hint);
+                    enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    let first = first.unwrap_or(r);
                     if !self.focused {
                         first.request_focus();
                         self.focused = true;
                     }
-                    let mut enter = first.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if self.creating {
+                    if self.mode != Mode::Unlock {
                         ui.add_space(8.0);
-                        let second = field(ui, &mut self.confirm, "Type it again");
-                        enter |= second.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        let r = field(ui, &mut self.confirm, "Type it again");
+                        enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         ui.add_space(8.0);
                         ui.label(
                             egui::RichText::new(format!(
@@ -117,7 +189,11 @@ impl Gate {
                         ui.label(egui::RichText::new(e).size(13.0).color(egui::Color32::from_rgb(0xFF, 0x8A, 0x80)));
                     }
                     ui.add_space(16.0);
-                    let label = if self.creating { "Create vault" } else { "Unlock" };
+                    let label = match self.mode {
+                        Mode::Create => "Create vault",
+                        Mode::Unlock => "Unlock",
+                        Mode::Change => "Change passphrase",
+                    };
                     let button = egui::Button::new(egui::RichText::new(label).size(15.0).strong().color(egui::Color32::from_rgb(0x14, 0x12, 0x10)))
                         .fill(accent)
                         .corner_radius(10.0);
@@ -125,15 +201,30 @@ impl Gate {
                     if ui.add_sized([ui.available_width(), 42.0], button).clicked() || enter {
                         go = true;
                     }
+                    if self.mode == Mode::Change {
+                        ui.add_space(8.0);
+                        let back = egui::Button::new(egui::RichText::new("Cancel").size(14.0).color(text))
+                            .fill(egui::Color32::from_white_alpha(10))
+                            .corner_radius(10.0);
+                        if ui.add_sized([ui.available_width(), 36.0], back).clicked() {
+                            cancel = true;
+                        }
+                    }
                     ui.add_space(12.0);
                     ui.vertical_centered(|ui| {
                         ui.label(egui::RichText::new("Offline · Argon2id · XChaCha20-Poly1305").size(11.5).color(muted));
                     });
                 });
         });
-        if go {
+        if cancel {
+            self.current = empty();
+            self.pass = empty();
+            self.confirm = empty();
+            self.finished = Some(false);
+        } else if go {
+            // A passphrase check takes about a second (Argon2id, on purpose).
             self.submit();
         }
-        vault::is_unlocked()
+        self.done()
     }
 }

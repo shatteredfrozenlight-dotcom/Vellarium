@@ -118,8 +118,12 @@ fn non_latin_names_in_the_recover_list_get_a_face() {
             "version": 1, "generation": 1, "info": {"id": id, "name": name, "savedAt": "2026-10-11T10:42:00Z"},
             "document": wordcraft_doc::Document::from_text("Recovered work")
         });
-        std::fs::write(root.join(id).join("snapshot-00000000000000000001.json"), serde_json::to_vec(&snapshot).unwrap()).unwrap();
+        // Vellum seals every recovery copy with the vault, so the fixture is sealed too.
+        wordcraft_engine::vault::open_test_vault();
+        let sealed = wordcraft_engine::vault::seal(&serde_json::to_vec(&snapshot).unwrap()).unwrap();
+        std::fs::write(root.join(id).join("snapshot-00000000000000000001.json"), sealed).unwrap();
         let mut a = app();
+        wordcraft_engine::vault::open_test_vault();
         a.session.enable_recovery(root.clone(), Arc::new(|| {})).unwrap();
         let spy = RecordingCandidates::new();
         let spy_for_fonts = Arc::clone(&spy);

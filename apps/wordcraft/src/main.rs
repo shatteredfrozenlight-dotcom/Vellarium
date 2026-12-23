@@ -51,7 +51,7 @@ use craft::window::restore::{self, Store};
 use craft::window::system::SystemWindows;
 use wordcraft_engine::Session;
 // PLAN: assumed `wordcraft_ui_egui::prefs` is `pub mod prefs` (sh.A12, shell-w13); app-hub's list names the module without its visibility.
-use wordcraft_ui_egui::{Services, WordApp, prefs::Prefs};
+use wordcraft_ui_egui::{Services, VaultRequest, WordApp, prefs::Prefs};
 
 /// The app, the file dialogs it asked for, what the OS asked of it, the settings it flushes at
 /// exit, the print spool it waits for at exit and the control server it stops at exit.
@@ -75,6 +75,10 @@ struct App {
     exit: Option<Box<dyn FnOnce()>>,
     /// The unlock screen, shown instead of the app until the vault is open.
     gate: Option<unlock::Gate>,
+    /// The last input, for the idle auto-lock (File › Options › General).
+    last_activity: std::time::Instant,
+    /// Crash recovery starts once, after the first unlock: its copies are sealed by the vault.
+    recovery_on: bool,
 }
 
 impl App {
@@ -86,12 +90,60 @@ impl App {
         embed::before_input(ctx, |out| self.app.frame_input(out));
     }
 
+    /// File › Lock Vellum, the idle lock, or File › Change Passphrase: the vault screen covers the
+    /// window. Locking wipes the key first, and the window title stops naming the document.
+    fn vault_screen(&mut self, ctx: &egui::Context, request: VaultRequest) {
+        match request {
+            VaultRequest::Lock => {
+                wordcraft_engine::vault::lock();
+                self.gate = Some(unlock::Gate::locked());
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title("Vellum".into()));
+            }
+            VaultRequest::ChangePassphrase => self.gate = Some(unlock::Gate::change()),
+        }
+        ctx.request_repaint();
+    }
+
+    /// Locks after File › Options › General's idle time with no input.
+    fn idle_lock(&mut self, ctx: &egui::Context) {
+        if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
+            self.last_activity = std::time::Instant::now();
+        }
+        let minutes = self.app.ui.auto_lock_minutes;
+        if minutes == 0 {
+            return;
+        }
+        let limit = std::time::Duration::from_secs(u64::from(minutes) * 60);
+        let idle = self.last_activity.elapsed();
+        if idle >= limit {
+            self.vault_screen(ctx, VaultRequest::Lock);
+        } else {
+            // Wake up when the time is up, even with nothing else to draw.
+            ctx.request_repaint_after(limit - idle);
+        }
+    }
+
     /// One frame's logic: what the OS asked, the app, its file dialogs, then the root window's close
     /// path. Without `frame` (a test over no window) the dialogs have no parent window.
     fn logic_pass(&mut self, ctx: &egui::Context, frame: Option<&eframe::Frame>) {
-        if self.gate.is_some() {
-            // Locked: only the window's own close path runs; nothing of the app does.
-            embed::logic(ctx, || self.app.close_decision());
+        if let Some(request) = self.app.vault_request.take() {
+            self.vault_screen(ctx, request);
+        }
+        if self.gate.is_none() {
+            self.idle_lock(ctx);
+        }
+        if let Some(gate) = &mut self.gate {
+            // Locked: only the window's own close path runs; nothing of the app does. Unsaved work
+            // can't be saved while the vault is locked, so the window stays until it is unlocked.
+            let unsaved = self.app.has_unsaved_documents();
+            embed::logic(ctx, || {
+                if unsaved {
+                    gate.say("Unlock to save your changes before closing.");
+                    embed::CloseDecision::Hold
+                } else {
+                    embed::CloseDecision::Close
+                }
+            });
             return;
         }
         self.app.logic(ctx);
@@ -115,8 +167,26 @@ impl App {
             if gate.show(ui, &self.app.ui.glass)
                 && let Some(gate) = self.gate.take()
             {
-                open_startup_files(&mut self.app, gate.files, gate.other_files);
-                ui.ctx().request_repaint();
+                let ctx = ui.ctx().clone();
+                match gate.mode {
+                    unlock::Mode::Change => {
+                        if gate.finished == Some(true) {
+                            self.app.status("Passphrase changed. Your documents open with the new one.");
+                        }
+                    }
+                    _ => {
+                        wordcraft_engine::vault::seal_new_documents(true);
+                        if !self.recovery_on {
+                            self.recovery_on = true;
+                            start_recovery(&mut self.app, &ctx);
+                        }
+                        open_startup_files(&mut self.app, gate.files, gate.other_files);
+                    }
+                }
+                // The window shows its document's name again.
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.app.window_title()));
+                self.last_activity = std::time::Instant::now();
+                ctx.request_repaint();
             }
             return;
         }
@@ -436,7 +506,8 @@ fn app_icon() -> Option<egui::IconData> {
     #[cfg(target_os = "macos")]
     let png: &[u8] = include_bytes!("../../../assets/app-icon/wordcraft-macos-512.png");
     #[cfg(not(target_os = "macos"))]
-    let png: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png");
+    // Vellum's own icon (assets/app-icon/vellum.svg, drawn at 256 px).
+    let png: &[u8] = include_bytes!("../../../assets/app-icon/vellum-256.png");
     eframe::icon_data::from_png_bytes(png).map_err(|e| log::warn!("app icon: {e}")).ok()
 }
 
@@ -518,6 +589,18 @@ fn without_launch_args(args: Vec<String>) -> Vec<String> {
         kept.push(a);
     }
     kept
+}
+
+/// Crash recovery, after the vault is open: every copy it writes is sealed by the vault.
+fn start_recovery(app: &mut WordApp, ctx: &egui::Context) {
+    if prefs::enabled()
+        && let Some(dir) = wordcraft_control_key::settings_dir()
+    {
+        let ctx = ctx.clone();
+        if let Err(e) = app.session.enable_recovery(dir.join("recovery"), Arc::new(move || ctx.request_repaint())) {
+            log::warn!("local recovery unavailable: {e}");
+        }
+    }
 }
 
 /// The documents named at start: a Word template starts a new document based on it (#3433).
@@ -1016,7 +1099,7 @@ fn main() -> eframe::Result {
             app.start_screen();
         }
         // The files named here wait for the vault: the unlock screen opens them once it is open.
-        let gate = Some(unlock::Gate::new(files, other_files));
+        let gate = Some(unlock::Gate::at_start(files, other_files));
         // The personal agent files, the session record and the control token all live in the
         // profile; the app's own services are built with the nightly rule in mind.
         if let Some(warning) = &session_health_warning {
@@ -1043,6 +1126,8 @@ fn main() -> eframe::Result {
             settings,
             spool,
             gate,
+            last_activity: std::time::Instant::now(),
+            recovery_on: false,
             exit: Some(Box::new(move || {
                 nightly_session::finish_once(&session_for_exit, noticed_for_exit.load(std::sync::atomic::Ordering::Relaxed));
             })),
@@ -1265,6 +1350,8 @@ mod smoke {
                     settings,
                     spool,
                     gate: None,
+                    last_activity: std::time::Instant::now(),
+                    recovery_on: true,
                     exit: None,
                 },
                 frames,

@@ -255,6 +255,7 @@ impl<'a> OptionsModel<'a> {
                 ("general.paperColor", Choice(id_of(&prefs.paper_color))),
                 ("general.textSmoothing", Choice(id_of(&prefs.text_smoothing))),
                 ("general.miniToolbar", Bool(ui.mini_toolbar)),
+                ("general.autoLock", Choice(ui.auto_lock_minutes.to_string())),
                 ("general.darkPage", Bool(view.dark_mode)),
                 ("general.fontDownloadNotice", Bool(ui.font_download_notice)),
                 ("general.startScreen", Bool(ui.start_screen)),
@@ -361,6 +362,21 @@ impl PreferencesModel for OptionsModel<'_> {
                             "Screen only. Subpixel smoothing makes the edges of page text finer sideways, with faint colour in them, and takes longer to draw. Printing and exports are unchanged."
                         )),
                         b("general.miniToolbar", tl!("Show the mini toolbar when text is selected"), app.ui.mini_toolbar),
+                        RowSpec::new(
+                            "general.autoLock",
+                            tl!("Lock Vellum when idle for:"),
+                            RowKind::choice(
+                                match app.ui.auto_lock_minutes {
+                                    0 => "0",
+                                    1..=5 => "5",
+                                    6..=15 => "15",
+                                    16..=30 => "30",
+                                    _ => "60",
+                                },
+                                entries([("0", tl!("Never")), ("5", tl!("5 minutes")), ("15", tl!("15 minutes")), ("30", tl!("30 minutes")), ("60", tl!("1 hour"))]),
+                            ),
+                        )
+                        .help(tl!("Locking wipes the vault's key from memory and covers the window until the passphrase is typed again.")),
                         b("general.darkPage", tl!("Dark page (white text on black)"), app.session.view.dark_mode)
                             .help(tl!("Show documents with their colours inverted, like View › Switch Modes. Saving, printing and PDFs are unchanged.")),
                         RowSpec::new("general.defaultApp", "", RowKind::CustomRows)
@@ -672,6 +688,7 @@ impl PreferencesModel for OptionsModel<'_> {
             ("general.paperColor", Choice(c)) => self.run("view.paperColor", json!({"value": c})),
             ("general.textSmoothing", Choice(c)) => self.run("view.textSmoothing", json!({"value": c})),
             ("general.miniToolbar", Bool(v)) => self.app.ui.mini_toolbar = v,
+            ("general.autoLock", Choice(c)) => self.app.ui.auto_lock_minutes = c.parse::<u32>().unwrap_or(15).min(24 * 60),
             ("general.fontDownloadNotice", Bool(v)) => self.app.ui.font_download_notice = v,
             ("general.darkPage", Bool(v)) => self.run("view.darkMode", json!({"value": v})),
             ("general.startScreen", Bool(v)) => self.run("ui.startScreen", json!({"value": v})),

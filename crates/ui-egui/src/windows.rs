@@ -567,7 +567,7 @@ impl WordApp {
     }
 
     /// The drawn window's title: its document's name as View › Window › Switch Windows gives it.
-    pub(crate) fn window_title(&self) -> String {
+    pub fn window_title(&self) -> String {
         if !self.has_document() {
             return crate::os_window::name_for(crate::os_window::identity()).to_string();
         }

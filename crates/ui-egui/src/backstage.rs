@@ -324,6 +324,12 @@ fn side_menu(ui: &mut Ui, band: f32, current: &str, has_document: bool, choice: 
 
 /// The side menu's foot: the community link (unless the user turned it off) above About.
 fn footer_links(ui: &mut Ui, choice: &MenuChoice) {
+    // Vellum's vault: lock now (the key is wiped) and change the passphrase.
+    let _ = menu_button("Lock Vellum", IconId::new("darkMode")).id_salt("backstage-lock").command(CommandRef::new("ui.lockVault")).show(ui);
+    let _ = menu_button("Passphrase", IconId::new("user"))
+        .id_salt("backstage-passphrase")
+        .command(CommandRef::new("ui.changePassphrase"))
+        .show(ui);
     if clicked(&menu_button("About", IconId::new("railAbout")).id_salt("backstage-about").show(ui)) {
         choice.about.set(true);
     }
