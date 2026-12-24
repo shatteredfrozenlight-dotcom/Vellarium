@@ -179,6 +179,12 @@ else
   SHEETS_EXEC="$DIR/bin/vellarium-sheets"
 fi
 cp -f "$DIR/assets/app-icon/vellarium.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/vellarium.svg"
+mkdir -p "$HOME/.local/share/icons/hicolor/256x256/apps"
+cp -f "$DIR/assets/app-icon/vellarium-256.png" "$HOME/.local/share/icons/hicolor/256x256/apps/vellarium.png"
+gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
+# The logo by its full path: menus, the desktop and the taskbar show it even before the icon
+# theme notices the new file.
+ICON="$HOME/.local/share/icons/hicolor/scalable/apps/vellarium.svg"
 cat > "$HOME/.local/share/applications/vellarium.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -186,7 +192,7 @@ Name=Vellarium
 GenericName=Documents and Spreadsheets
 Comment=Offline, encrypted documents and spreadsheets
 Exec=$HOME/.local/bin/vellarium %F
-Icon=vellarium
+Icon=$ICON
 Terminal=false
 Categories=Office;WordProcessor;
 MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/rtf;text/markdown;
@@ -200,7 +206,7 @@ Type=Application
 Name=Vellarium Sheets
 Comment=Offline, encrypted spreadsheets
 Exec=$SHEETS_EXEC %F
-Icon=vellarium
+Icon=$ICON
 Terminal=false
 NoDisplay=true
 Categories=Office;Spreadsheet;
