@@ -77,6 +77,12 @@ Be clear about what this does **not** protect against:
   parsers. Rust's memory safety removes whole classes of bugs, but not all. The sandbox limits what a bad
   document could reach; it can still read and change the vault and the folders you share, and use the
   display. The system-call filter narrows what it can ask the kernel for.
+- **Screen readers don't work inside the sandbox.** They need the desktop message bus, which the
+  sandbox leaves out. Letting it through safely needs a filtering proxy; the one Flatpak uses
+  (`xdg-dbus-proxy`) can't handle Vellarium's D-Bus library in the version Ubuntu 24.04 and Mint 22
+  ship, and has had filter-bypass advisories in 2026, so Vellarium doesn't use it. If you rely on a
+  screen reader, run `bin/vellarium` directly: it's still offline and encrypted, and covered by the
+  AppArmor profile if you install it, but without the sandbox.
 - **Running the program directly** (`target/release/wordcraft`) skips the sandbox. The menu entry and the
   `vellarium` command use it.
 - **No independent review yet.** The encryption design and its use haven't been audited by a third party.

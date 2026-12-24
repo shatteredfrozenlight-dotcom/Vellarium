@@ -41,8 +41,8 @@ in the app can't reach much:
   programs. A system-call filter (seccomp) also shuts off kernel features a word processor never uses.
 - Optional second layer: an AppArmor profile, which the kernel enforces however the app is started
   (`sandbox/apparmor/vellarium-apparmor`; see [sandbox/README.md](sandbox/README.md)).
-- The file dialog is Vellarium's own, showing only those folders. Screen readers and "Open with another
-  app" don't work inside the sandbox yet.
+- The file dialog is Vellarium's own, showing only those folders. Screen readers don't work inside the
+  sandbox; if you use one, see [SECURITY.md](SECURITY.md) for running without it.
 
 **The vault**
 

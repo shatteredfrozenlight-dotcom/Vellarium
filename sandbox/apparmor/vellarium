@@ -1,7 +1,7 @@
 # AppArmor profile for Vellarium: a second, kernel-enforced layer under the bubblewrap sandbox.
 #
 # It applies to the program however it's started: inside the sandbox (/run/vellarium/vellarium), from
-# /opt, or straight from a build folder (…/target/release/wordcraft). What it allows:
+# /opt, or straight from an install folder (…/bin/vellarium) or build folder (…/target/release/wordcraft). What it allows:
 #   * no IP networking at all (local Unix sockets and kernel netlink only);
 #   * reading system files and fonts; using the display and the graphics card;
 #   * reading and writing only the vault, Vellarium's settings and cache, and the folders listed in
@@ -15,7 +15,7 @@ abi <abi/4.0>,
 
 include <tunables/global>
 
-profile vellarium /{run/vellarium/vellarium,opt/vellarium/bin/vellarium,home/*/**/target/release/wordcraft,root/**/target/release/wordcraft} flags=(attach_disconnected) {
+profile vellarium /{run/vellarium/vellarium,opt/vellarium/bin/vellarium,home/*/**/bin/vellarium,root/**/bin/vellarium,home/*/**/target/release/wordcraft,root/**/target/release/wordcraft} flags=(attach_disconnected) {
   include <abstractions/base>
   include <abstractions/fonts>
   include <abstractions/X>
@@ -48,6 +48,7 @@ profile vellarium /{run/vellarium/vellarium,opt/vellarium/bin/vellarium,home/*/*
   /run/vellarium/vellarium mrix,
   /opt/vellarium/bin/** mrix,
   owner @{HOME}/**/target/release/wordcraft mrix,
+  owner @{HOME}/**/bin/vellarium mrix,
   /{usr/,}bin/{lp,lpstat,lpoptions,gsettings,fc-cache,speech-dispatcher,sh,dash} mrix,
   /{usr/,}sbin/ldconfig{,.real} mrix,
   /usr/lib/@{multiarch}/speech-dispatcher-modules/* mrix,

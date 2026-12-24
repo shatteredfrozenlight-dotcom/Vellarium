@@ -31,5 +31,7 @@ sandbox/apparmor/vellarium-apparmor --log      # after some normal use: anything
 sandbox/apparmor/vellarium-apparmor --enforce  # when the log stays empty
 ```
 
+Step-by-step testing, including what to send back: [apparmor/TESTING.md](apparmor/TESTING.md).
+
 Run it again after editing your folder list. `--status` shows whether it's loaded; `--remove` takes it
 away.
