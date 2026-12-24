@@ -17,7 +17,7 @@ const ASSET_EXT: &[&str] =
 /// Extra extensions that count as assets inside `examples/` (sample data).
 const EXAMPLE_EXT: &[&str] = &["csv", "tsv", "json"];
 /// Every file under these directories is an asset.
-const ASSET_DIRS: &[&str] = &["assets/", "docs/brand/", "docs/images/"];
+const ASSET_DIRS: &[&str] = &["assets/", "docs/images/"];
 
 fn ext(path: &str) -> String {
     Path::new(path).extension().and_then(std::ffi::OsStr::to_str).map(str::to_ascii_lowercase).unwrap_or_default()

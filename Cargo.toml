@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
-exclude = ["crates/mcp", "crates/zotero", "apps/wordcraft-cli", "apps/wordcraft-web", "vendor"]
+exclude = ["crates/mcp", "crates/zotero", "apps/wordcraft-cli", "apps/wordcraft-web", "vendor", "sheets"]
 default-members = ["apps/wordcraft"]
 
 [workspace.metadata.cl]
