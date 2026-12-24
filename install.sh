@@ -78,12 +78,23 @@ set +e
 MEM=$(free -m | awk '/^Mem:/{print $7}'); CPUS=$(nproc); J=$(( ${MEM:-2000} / 1800 ))
 [ "$J" -lt 1 ] && J=1; [ "$J" -gt "$CPUS" ] && J=$CPUS
 LOG="$DIR/target/vellarium-build.log"; mkdir -p "$DIR/target"
+# Two builds: the word processor (with the system-call filter tool), then Vellarium Sheets, which
+# lives in sheets/ as its own workspace (it's built on a different version of the interface toolkit).
 build(){ { cargo build --release -p wordcraft -p vellarium-seccomp -j "$1" 2>&1; echo $? > "$DIR/target/.vellarium-status"; } | tee "$LOG"; ST=$(cat "$DIR/target/.vellarium-status"); }
-say "Building with $J job(s). The first build takes a while; the last step sits quiet for some minutes."
+build_sheets(){ { (cd "$DIR/sheets" && CARGO_TARGET_DIR="$DIR/target/sheets" cargo build --release -p gridcraft -j "$1") 2>&1; echo $? > "$DIR/target/.vellarium-status"; } | tee "$LOG"; ST=$(cat "$DIR/target/.vellarium-status"); }
+say "Building the word processor with $J job(s). The first build takes a while; the last step sits quiet for some minutes."
 build "$J"
 if [ "$ST" != 0 ] && [ "$J" -gt 1 ] && grep -qiE 'signal: 9|Killed|out of memory' "$LOG"; then
   say "Ran out of memory; trying again one job at a time"
   build 1
+fi
+if [ "$ST" = 0 ]; then
+  say "Building Vellarium Sheets, the spreadsheet"
+  build_sheets "$J"
+  if [ "$ST" != 0 ] && [ "$J" -gt 1 ] && grep -qiE 'signal: 9|Killed|out of memory' "$LOG"; then
+    say "Ran out of memory; trying again one job at a time"
+    build_sheets 1
+  fi
 fi
 if [ "$ST" != 0 ]; then
   echo
@@ -96,11 +107,12 @@ if [ "$ST" != 0 ]; then
 fi
 set -e
 
-# Keep just the two finished programs (in bin/, like a release archive). The build folder holds
+# Keep just the finished programs (in bin/, like a release archive). The build folder holds
 # several gigabytes of intermediate files that only make the next build faster.
 mkdir -p "$DIR/bin"
 install -m 0755 "$DIR/target/release/wordcraft" "$DIR/bin/vellarium"
 install -m 0755 "$DIR/target/release/vellarium-seccomp" "$DIR/bin/vellarium-seccomp"
+install -m 0755 "$DIR/target/sheets/release/gridcraft" "$DIR/bin/vellarium-sheets"
 BUILD_SIZE=$(du -sh "$DIR/target" 2>/dev/null | cut -f1)
 ANS="${VELLARIUM_KEEP_BUILD:+n}"
 if [ -z "$ANS" ] && [ -t 0 ]; then
@@ -161,22 +173,39 @@ say "Adding Vellarium to your applications menu"
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
 if [ "$SANDBOXED" = 1 ]; then
   ln -sf "$LAUNCH" "$HOME/.local/bin/vellarium"
+  SHEETS_EXEC="$HOME/.local/bin/vellarium --sheets"
 else
   ln -sf "$PROGRAM" "$HOME/.local/bin/vellarium"
+  SHEETS_EXEC="$DIR/bin/vellarium-sheets"
 fi
 cp -f "$DIR/assets/app-icon/vellarium.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/vellarium.svg"
 cat > "$HOME/.local/share/applications/vellarium.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Vellarium
-GenericName=Word Processor
-Comment=Offline, encrypted word processor
+GenericName=Documents and Spreadsheets
+Comment=Offline, encrypted documents and spreadsheets
 Exec=$HOME/.local/bin/vellarium %F
 Icon=vellarium
 Terminal=false
 Categories=Office;WordProcessor;
 MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/rtf;text/markdown;
 StartupWMClass=ai.storyteller.wordcraft
+DESKTOP
+# Not a second menu item: start everything from Vellarium (File › Home › Blank spreadsheet). This
+# entry only lets a double-clicked workbook open in Vellarium Sheets.
+cat > "$HOME/.local/share/applications/vellarium-sheets.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Vellarium Sheets
+Comment=Offline, encrypted spreadsheets
+Exec=$SHEETS_EXEC %F
+Icon=vellarium
+Terminal=false
+NoDisplay=true
+Categories=Office;Spreadsheet;
+MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.spreadsheet;text/csv;
+StartupWMClass=ai.storyteller.gridcraft
 DESKTOP
 update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 

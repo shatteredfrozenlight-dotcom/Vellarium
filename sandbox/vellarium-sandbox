@@ -15,8 +15,12 @@
 #     network sockets, terminal keystroke injection. No new user namespaces can be made either.
 #   * System folders are read-only, /tmp is private and in memory, other processes are invisible,
 #     and the app can't gain privileges (no capabilities, no setuid).
-#   * No desktop message bus (D-Bus): the file dialog is Vellarium's own, which can only see the
-#     folders above. Screen readers and "Open with another app" are unavailable in the sandbox.
+#   * No desktop message bus (D-Bus): the word processor's file dialog is its own and the
+#     spreadsheet's is zenity's, and both can only see the folders above. Screen readers and "Open
+#     with another app" are unavailable in the sandbox.
+#   * The word processor and Vellarium Sheets share the sandbox: Blank spreadsheet (and Sheets' Blank
+#     document) starts the other one inside it, already unlocked, with the vault key passed down a
+#     pipe between the two.
 #   * Printing works through the local print service (CUPS) socket; Read Aloud through the local
 #     speech service socket, if it's running.
 #
@@ -27,6 +31,7 @@
 # editing it.
 #
 # Usage: vellarium-sandbox [files to open...]
+#        vellarium-sandbox --sheets [workbooks to open...]   (start with Vellarium Sheets)
 #        vellarium-sandbox --check     (does the sandbox start on this computer? exit 0 if yes)
 set -eu
 
@@ -59,6 +64,17 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 [ -n "$BIN" ] && [ -x "$BIN" ] || { say_error "Can't find the Vellarium program. Set VELLARIUM_BIN or reinstall."; exit 1; }
+
+# Vellarium Sheets, beside the word processor (optional: without it Blank spreadsheet says so).
+SHEETS_BIN="${VELLARIUM_SHEETS_BIN:-}"
+[ -n "$SHEETS_BIN" ] || SHEETS_BIN="$(dirname "$BIN")/vellarium-sheets"
+[ -x "$SHEETS_BIN" ] && SHEETS_BIN=$(readlink -f "$SHEETS_BIN") || SHEETS_BIN=""
+START=/run/vellarium/vellarium
+if [ "${1:-}" = "--sheets" ]; then
+  shift
+  [ -n "$SHEETS_BIN" ] || { say_error "Vellarium Sheets isn't installed. Run the installer again."; exit 1; }
+  START=/run/vellarium/vellarium-sheets
+fi
 : "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -66,11 +82,12 @@ CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}"
 VAULT="$DATA/vellarium"
 SETTINGS="$CONF/wordcraft"
+SHEETS_SETTINGS="$CONF/gridcraft"
 OWN_CACHE="$CACHE/vellarium"
 FOLDERS="$CONF/vellarium/folders"
 
-mkdir -p "$VAULT" "$SETTINGS" "$OWN_CACHE" "$CONF/vellarium"
-chmod 700 "$VAULT" "$SETTINGS" "$OWN_CACHE"
+mkdir -p "$VAULT" "$SETTINGS" "$SHEETS_SETTINGS" "$OWN_CACHE" "$CONF/vellarium"
+chmod 700 "$VAULT" "$SETTINGS" "$SHEETS_SETTINGS" "$OWN_CACHE"
 
 if [ ! -e "$FOLDERS" ]; then
   cat > "$FOLDERS" <<'LIST'
@@ -116,9 +133,8 @@ if [ -n "${DISPLAY:-}" ]; then
   [ -f "$XA" ] && printf -- '--ro-bind\n%s\n/run/vellarium/Xauthority\n--setenv\nXAUTHORITY\n/run/vellarium/Xauthority\n' "$XA" >> "$DISPLAY_ARGS"
 fi
 
-# --- Hide zenity so the app uses its own file dialog (zenity would show every folder) ---
-MASK=""
-command -v zenity >/dev/null 2>&1 && MASK=$(readlink -f "$(command -v zenity)")
+# zenity stays: Vellarium Sheets' file dialog. Inside the sandbox it sees only the folders above. The
+# word processor uses its own dialog (WORDCRAFT_FILE_DIALOG below).
 
 # --- Environment: start empty, pass on only what the window, fonts and language need ---
 for v in LANG LANGUAGE LC_ALL LC_CTYPE LC_NUMERIC LC_TIME LC_COLLATE LC_MONETARY LC_MESSAGES LC_PAPER \
@@ -156,6 +172,7 @@ set -- \
   --tmpfs "$HOME" \
   --bind "$VAULT" "$HOME/.local/share/vellarium" \
   --bind "$SETTINGS" "$HOME/.config/wordcraft" \
+  --bind "$SHEETS_SETTINGS" "$HOME/.config/gridcraft" \
   --bind "$OWN_CACHE" "$HOME/.cache" \
   --ro-bind "$BIN" /run/vellarium/vellarium
 while IFS= read -r a; do set -- "$@" "$a"; done < "$ENV_ARGS"
@@ -165,11 +182,11 @@ for d in "$HOME/.local/share/fonts" "$HOME/.fonts" "$CONF/fontconfig" "$CONF/dco
 done
 [ -d "$CACHE/fontconfig" ] && set -- "$@" --ro-bind "$CACHE/fontconfig" "$HOME/.cache/fontconfig"
 while IFS= read -r a; do set -- "$@" "$a"; done < "$EXTRA"
-[ -n "$MASK" ] && set -- "$@" --ro-bind /dev/null "$MASK"
+[ -n "$SHEETS_BIN" ] && set -- "$@" --ro-bind "$SHEETS_BIN" /run/vellarium/vellarium-sheets
 [ -S /run/cups/cups.sock ] && set -- "$@" --ro-bind /run/cups/cups.sock /run/cups/cups.sock
 [ -S "$XDG_RUNTIME_DIR/speech-dispatcher/speechd.sock" ] && \
   set -- "$@" --ro-bind "$XDG_RUNTIME_DIR/speech-dispatcher" "$XDG_RUNTIME_DIR/speech-dispatcher"
-set -- "$@" --chdir "$HOME" /run/vellarium/vellarium
+set -- "$@" --chdir "$HOME" "$START"
 while IFS= read -r a; do set -- "$@" "$a"; done < "$ARGS_FILE"
 
 # --- System-call filter (seccomp), written fresh for this computer by vellarium-seccomp ---

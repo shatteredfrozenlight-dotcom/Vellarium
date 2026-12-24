@@ -1,14 +1,21 @@
 # Vellarium
 
-*Secure Document Writer for Linux*
+*Secure documents and spreadsheets for Linux*
 
-**An offline, encrypted word processor.** Nothing leaves your computer, and every document you
-keep is sealed with your passphrase.
+**An offline, encrypted word processor and spreadsheet.** Nothing leaves your computer, and every
+document and workbook you keep is sealed with your passphrase.
+
+One passphrase opens both. Start Vellarium, unlock it, and File › Home offers **Blank document** or
+**Blank spreadsheet**. A spreadsheet opens in Vellarium Sheets, already unlocked, and when you lock either
+one, the other locks too. Documents are saved as `.vellarium` files and workbooks as `.vsheet` files, in the
+same vault and with the same encryption.
 
 Vellarium is a hardened fork of [WordCraft](https://github.com/storytold/wordcraft), the open-source word
 processor written in Rust by the ArtCraft team. It keeps WordCraft's editor (Word, OpenDocument, PDF and more,
 with real page layout), removes every path to the network, and adds an encrypted document vault and a dark
-glass interface.
+glass interface. The spreadsheet, Vellarium Sheets, is a fork of
+[GridCraft](https://github.com/storytold/gridcraft) from the same team, hardened the same way (it lives in
+`sheets/`).
 
 ![The editor with the Print Preview pane](docs/screenshots/editor-print-preview.png)
 

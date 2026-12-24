@@ -56,9 +56,7 @@ fn run_actions(app: &mut WordApp, actions: Vec<StartAction>) {
                 let _ = app.run("ui.recentClear", json!({}));
             }
             StartAction::UseTemplate(id) => {
-                let _ = app.run("file.new", json!({"template": id}));
-                app.ui.backstage = false;
-                app.canvas.focus_page_after_pass();
+                app.backstage_state.open_error = super::use_template(app, &id).err();
             }
             // Pins, folders and reveal are not part of File.
             _ => {}

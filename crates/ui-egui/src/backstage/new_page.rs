@@ -19,7 +19,6 @@ use craft::ui::style::DataColor;
 use craft::ui::text::TextField;
 use craft::ui::tile_grid::{CaptionPlace, Tile, TileGrid};
 use egui::{Color32, Rect, Shape, Ui, vec2};
-use serde_json::json;
 
 use super::home::template_cards;
 use super::{PersonalListing, PersonalTemplate, activated, heading, label, matching_personal, matching_templates, open_personal, subheading, thumbs};
@@ -110,9 +109,9 @@ pub(super) fn show(ui: &mut Ui, app: &mut WordApp) {
                     .thumb(ThumbAspect::new(wide, high), move |cx, rect| thumbs::paint(cx, rect, store, source, &thumb))
             });
             for id in activated(out.response.events) {
-                let _ = app.run("file.new", json!({"template": id}));
-                app.ui.backstage = false;
-                app.canvas.focus_page_after_pass();
+                if let Err(e) = super::use_template(app, &id) {
+                    app.status(e);
+                }
             }
         }
         // Personal: the user templates folder's templates; a folder per category, as in Word.

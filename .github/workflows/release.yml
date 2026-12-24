@@ -39,7 +39,10 @@ jobs:
         env:
           CRAFT_I18N_DIR: ${{ runner.temp }}/craft-i18n
           CRAFT_I18N_REQUIRED: "1"
-        run: cargo build --release --locked -p wordcraft -p vellarium-seccomp
+        run: |
+          cargo build --release --locked -p wordcraft -p vellarium-seccomp
+          # Vellarium Sheets is its own workspace in sheets/ (a different interface-toolkit version).
+          (cd sheets && cargo build --release --locked -p gridcraft)
 
       - name: Test the vault, the filter and the sandbox
         env:
@@ -47,6 +50,7 @@ jobs:
         run: |
           cargo test --release --locked -p vellarium-crypt -p vellarium-seccomp
           cargo test --release --locked -p wordcraft-engine --lib vault::
+          (cd sheets && cargo test --release --locked -p gridcraft-engine --lib vault::)
           sh sandbox/vellarium-sandbox --check && echo "sandbox starts" || echo "sandbox can't start on this runner (user namespaces)"
 
       - name: Package
@@ -57,6 +61,7 @@ jobs:
           mkdir -p "$root/bin" "$root/assets/app-icon"
           install -m 0755 target/release/wordcraft "$root/bin/vellarium"
           install -m 0755 target/release/vellarium-seccomp "$root/bin/vellarium-seccomp"
+          install -m 0755 sheets/target/release/gridcraft "$root/bin/vellarium-sheets"
           cp -r sandbox "$root/"
           cp assets/app-icon/vellarium.svg assets/app-icon/vellarium-256.png "$root/assets/app-icon/"
           cp install.sh README.md SECURITY.md PRIVACY.md NOTICE ATTRIBUTION.md LICENSE-MIT LICENSE-APACHE "$root/"

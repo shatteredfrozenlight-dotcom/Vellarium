@@ -11,6 +11,8 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
+/// One unlock for both Vellarium programs: the key hand-off between them.
+pub use vellarium_crypt::handoff;
 use vellarium_crypt::{CryptError, DEFAULT_PARAMS, KeyPolicy, Vault, storage};
 use zeroize::Zeroizing;
 
@@ -124,11 +126,37 @@ pub fn change_passphrase(current: &str, new: &str) -> Result<(), String> {
     storage::change_passphrase(&dir, vault, new.as_bytes()).map_err(message)
 }
 
+/// Start the other Vellarium program (`program`, with `args`) already unlocked: the key goes down a
+/// pipe to it, never to disk ([`vellarium_crypt::handoff`]). Fails while locked.
+pub fn launch_unlocked(program: &std::path::Path, args: &[&std::ffi::OsStr]) -> Result<(), String> {
+    let (key, wrapped) = {
+        let guard = held();
+        let vault = guard.as_ref().ok_or_else(|| message(CryptError::Locked))?;
+        (vault.handoff_key().map_err(message)?, vault.wrapped_master().to_vec())
+    };
+    vellarium_crypt::handoff::launch(program, args, &key, &wrapped).map_err(|e| format!("Couldn't start it: {e}"))
+}
+
+/// Open the vault with a key the starting Vellarium program handed over (see [`launch_unlocked`]).
+/// A key for some other vault is refused; the unlock screen then asks for the passphrase.
+pub fn unlock_handed(handed: &vellarium_crypt::handoff::Handed) -> Result<(), String> {
+    let dir = dir().ok_or("There is no home folder for the vault.")?;
+    let vault = storage::open_vault_with_key(&dir, &handed.key, &handed.wrapped_mk, KeyPolicy::PerSession).map_err(message)?;
+    *held() = Some(vault);
+    Ok(())
+}
+
 /// Forget the key (it is wiped from memory). Call when the app quits.
 pub fn lock() {
     if let Some(mut v) = held().take() {
         v.lock();
     }
+}
+
+/// Lock this program and every Vellarium program it started (File › Lock Vellarium, the idle lock).
+pub fn lock_everywhere() {
+    lock();
+    vellarium_crypt::handoff::lock_children();
 }
 
 /// Encrypt `plain` for a `.vellarium` file.

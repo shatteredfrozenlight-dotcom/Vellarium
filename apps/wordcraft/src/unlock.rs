@@ -32,6 +32,8 @@ pub struct Gate {
     /// Files to open once unlocked (`text_args`' two lists).
     pub files: Vec<String>,
     pub other_files: Vec<std::path::PathBuf>,
+    /// Already unlocked by the program that started this one: the screen passes straight through.
+    open_now: bool,
 }
 
 fn empty() -> Zeroizing<String> {
@@ -48,6 +50,7 @@ impl Gate {
             error: None,
             focused: false,
             finished: None,
+            open_now: false,
             files: Vec::new(),
             other_files: Vec::new(),
         }
@@ -58,6 +61,14 @@ impl Gate {
         let mut gate = Self::with(if vault::exists() { Mode::Unlock } else { Mode::Create });
         gate.files = files;
         gate.other_files = other_files;
+        gate
+    }
+
+    /// Started by the other Vellarium program, which handed over the key: nothing to ask.
+    pub fn handed(files: Vec<String>, other_files: Vec<std::path::PathBuf>) -> Self {
+        let mut gate = Self::at_start(files, other_files);
+        gate.mode = Mode::Unlock;
+        gate.open_now = true;
         gate
     }
 
@@ -110,6 +121,9 @@ impl Gate {
 
     /// Draws the screen over the whole window. Returns [`Gate::done`].
     pub fn show(&mut self, ui: &mut egui::Ui, settings: &GlassSettings) -> bool {
+        if self.open_now && vault::is_unlocked() {
+            return true;
+        }
         let ctx = ui.ctx().clone();
         glass::paint_backdrop(&ctx, settings);
         let [r, g, b, _] = settings.accent().0;

@@ -145,6 +145,8 @@ opt-level = 3
 lto = "thin"
 codegen-units = 16
 debug = 0
+# Vellarium: drop the symbol table from the shipped program (as the word processor does).
+strip = "symbols"
 
 # Keep the complete egui family and native event bridge on reviewed fork commits.
 [patch.crates-io]

@@ -63,8 +63,9 @@ struct App {
     /// The vault screen while the vault is locked (or the passphrase is being changed). Nothing of the
     /// app runs or shows while it is up.
     gate: Option<unlock::Gate>,
-    /// The last keyboard or pointer input, for the idle auto-lock.
-    last_activity: std::time::Instant,
+    /// When the last keyboard or pointer input came, in egui's input time (seconds), for the idle
+    /// auto-lock.
+    last_activity: f64,
 }
 
 impl App {
@@ -72,7 +73,8 @@ impl App {
     fn vault_screen(&mut self, ctx: &egui::Context, request: gridcraft_ui_egui::VaultRequest) {
         match request {
             gridcraft_ui_egui::VaultRequest::Lock => {
-                gridcraft_engine::vault::lock();
+                // Every Vellarium program this one started locks too.
+                gridcraft_engine::vault::lock_everywhere();
                 // Leave no readable copy of a workbook on the clipboard.
                 ctx.copy_text(String::new());
                 self.gate = Some(unlock::Gate::locked());
@@ -85,25 +87,30 @@ impl App {
 
     /// Locks after the idle time in File › Options with no input.
     fn idle_lock(&mut self, ctx: &egui::Context) {
+        let now = ctx.input(|i| i.time);
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
-            self.last_activity = std::time::Instant::now();
+            self.last_activity = now;
         }
         let minutes = self.app.ui.auto_lock_minutes;
         if minutes == 0 {
             return;
         }
-        let limit = std::time::Duration::from_secs(u64::from(minutes) * 60);
-        let idle = self.last_activity.elapsed();
+        let limit = f64::from(minutes) * 60.0;
+        let idle = (now - self.last_activity).max(0.0);
         if idle >= limit {
             self.vault_screen(ctx, gridcraft_ui_egui::VaultRequest::Lock);
         } else {
-            ctx.request_repaint_after(limit - idle);
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(limit - idle));
         }
     }
 }
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // The program that started this one locked: so does this one.
+        if PARENT_LOCKED.swap(false, std::sync::atomic::Ordering::Relaxed) && self.gate.as_ref().is_none_or(|g| g.mode == unlock::Mode::Change) {
+            self.vault_screen(ctx, gridcraft_ui_egui::VaultRequest::Lock);
+        }
         // The vault screen is up: nothing of the app runs. Closing the window then is refused while a
         // workbook has unsaved changes, since they couldn't be saved into the locked vault.
         if let Some(gate) = &mut self.gate {
@@ -176,7 +183,7 @@ impl eframe::App for App {
             if let Some(title) = self.app.session.active_window().and_then(|w| self.app.session.window_title(w)) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
             }
-            self.last_activity = std::time::Instant::now();
+            self.last_activity = ctx.input(|i| i.time);
             ctx.request_repaint();
             return;
         }
@@ -375,7 +382,18 @@ fn services() -> Services {
             for (label, x) in TYPES.iter().filter(|(_, x)| *x == ext).chain(TYPES.iter().filter(|(_, x)| *x != ext)) {
                 dialog = dialog.add_filter(*label, &[*x]);
             }
-            dialog.save_file().and_then(|p| p.to_str().map(str::to_string))
+            // A name typed without a type (zenity doesn't say which filter was picked) gets the
+            // suggested one: a bare "Budget" in the vault is sealed, never saved as a readable .xlsx.
+            let chosen = dialog.save_file()?;
+            let typed = chosen.extension().and_then(std::ffi::OsStr::to_str).map(str::to_ascii_lowercase);
+            let chosen = if typed.is_some_and(|t| TYPES.iter().any(|(_, x)| *x == t)) {
+                chosen
+            } else {
+                let mut named = chosen.into_os_string();
+                named.push(format!(".{ext}"));
+                std::path::PathBuf::from(named)
+            };
+            chosen.to_str().map(str::to_string)
         })),
         // Links are copied, never opened: Vellarium Sheets starts no browser or other app.
         open_url: Some(Box::new(copy_link)),
@@ -387,6 +405,39 @@ fn services() -> Services {
 
 /// The window's context, for copying links (set once the window exists).
 static LINK_CTX: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
+
+use gridcraft_engine::vault::handoff;
+
+/// Set when the Vellarium program that started this one locks (see [`receive_handoff`]).
+static PARENT_LOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Read the vault key the starting program sent on standard input and open the vault with it, then
+/// keep listening there for its lock. `false` (the unlock screen asks) if there was no key or it
+/// belongs to some other vault.
+fn receive_handoff() -> bool {
+    let handed = match handoff::read_key(&mut std::io::stdin().lock()) {
+        Ok(h) => h,
+        Err(e) => {
+            log::warn!("vault hand-off: {e}");
+            return false;
+        }
+    };
+    if let Err(e) = gridcraft_engine::vault::unlock_handed(&handed) {
+        log::warn!("vault hand-off: {e}");
+        return false;
+    }
+    drop(handed);
+    std::thread::spawn(|| {
+        handoff::watch(&mut std::io::stdin().lock(), || {
+            PARENT_LOCKED.store(true, std::sync::atomic::Ordering::Relaxed);
+            // The window's context, set when it opens, wakes it to lock.
+            if let Some(ctx) = LINK_CTX.get() {
+                ctx.request_repaint();
+            }
+        });
+    });
+    true
+}
 
 /// A link the user followed: put it on the clipboard, so they decide where it goes.
 fn copy_link(url: &str) {
@@ -672,6 +723,11 @@ fn main() -> eframe::Result<()> {
         eprintln!("Vellarium Sheets: there is no control channel; Vellarium never opens a network port");
         std::process::exit(2);
     }
+    // Started from the word processor's Blank spreadsheet: its vault key comes down standard input.
+    let options_end = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    let handed_off = args[..options_end].iter().any(|a| a == handoff::FLAG);
+    let args: Vec<String> = args.into_iter().enumerate().filter(|(i, a)| *i >= options_end || a != handoff::FLAG).map(|(_, a)| a).collect();
+    let handed = handed_off && receive_handoff();
     let parsed = desktop_args(&args, None, None);
     let (sample, files) = (parsed.sample.clone(), parsed.files.clone());
     if let Some(problem) = &parsed.invalid {
@@ -746,7 +802,7 @@ fn main() -> eframe::Result<()> {
     // opens them: a password-protected one asks for its password, and errors are shown, not
     // only logged. Each replaces the untouched blank Book1, as a file opened from Finder does.
     // Vellarium: they wait behind the vault screen and open once it is unlocked (`App::ui`).
-    let gate = unlock::Gate::at_start(files.clone());
+    let gate = if handed { unlock::Gate::handed(files.clone()) } else { unlock::Gate::at_start(files.clone()) };
     // Linux/BSD: Excel's layout — no window-manager title bar above ours; our title bar carries the
     // window controls. `GRIDCRAFT_SYSTEM_TITLEBAR=1` keeps the system frame.
     app.window_controls = cfg!(not(any(target_os = "macos", target_os = "windows"))) && std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_none();
@@ -756,7 +812,7 @@ fn main() -> eframe::Result<()> {
     let window_app_id =
         std::env::var("FLATPAK_ID").ok().filter(|id| !id.is_empty()).unwrap_or_else(|| gridcraft_ui_egui::channel::app_id().to_string());
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title(gridcraft_ui_egui::channel::default_title())
+        .with_title("Vellarium Sheets")
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([640.0, 420.0])
         .with_app_id(window_app_id)
@@ -819,7 +875,7 @@ fn main() -> eframe::Result<()> {
                     nightly: session_watch.clone(),
                     nightly_notice_shown,
                     gate: Some(gate),
-                    last_activity: std::time::Instant::now(),
+                    last_activity: 0.0,
                 }))
             }),
         )

@@ -1,13 +1,16 @@
 # AppArmor profile for Vellarium: a second, kernel-enforced layer under the bubblewrap sandbox.
 #
-# It applies to the program however it's started: inside the sandbox (/run/vellarium/vellarium), from
-# /opt, or straight from an install folder (…/bin/vellarium) or build folder (…/target/release/wordcraft). What it allows:
+# It applies to both programs, the word processor and Vellarium Sheets, however they're started:
+# inside the sandbox (/run/vellarium/vellarium, /run/vellarium/vellarium-sheets), from /opt, or
+# straight from an install folder (…/bin/vellarium, …/bin/vellarium-sheets) or build folder
+# (…/release/wordcraft, …/release/gridcraft). What it allows:
 #   * no IP networking at all (local Unix sockets and kernel netlink only);
 #   * reading system files and fonts; using the display and the graphics card;
 #   * reading and writing only the vault, Vellarium's settings and cache, and the folders listed in
 #     ~/.config/vellarium/folders (written to local/vellarium by vellarium-apparmor);
-#   * running only the helpers it needs: printing (lp, lpstat, lpoptions), the speech service,
-#     gsettings, ldconfig and fc-cache, all under this same profile.
+#   * running only the helpers they need: each other, printing (lp, lpstat, lpoptions), the speech
+#     service, Sheets' file dialog (zenity), gsettings, ldconfig and fc-cache, all under this same
+#     profile.
 #
 # Install with sandbox/apparmor/vellarium-apparmor (it starts in complain mode, which only logs).
 
@@ -15,7 +18,7 @@ abi <abi/4.0>,
 
 include <tunables/global>
 
-profile vellarium /{run/vellarium/vellarium,opt/vellarium/bin/vellarium,home/*/**/bin/vellarium,root/**/bin/vellarium,home/*/**/target/release/wordcraft,root/**/target/release/wordcraft} flags=(attach_disconnected) {
+profile vellarium /{run/vellarium/vellarium{,-sheets},opt/vellarium/bin/vellarium{,-sheets},home/*/**/bin/vellarium{,-sheets},root/**/bin/vellarium{,-sheets},home/*/**/release/{wordcraft,gridcraft},root/**/release/{wordcraft,gridcraft}} flags=(attach_disconnected) {
   include <abstractions/base>
   include <abstractions/fonts>
   include <abstractions/X>
@@ -45,11 +48,12 @@ profile vellarium /{run/vellarium/vellarium,opt/vellarium/bin/vellarium,home/*/*
   audit deny dbus bus=system,
 
   # ---- The program, and the helpers it runs (inheriting this profile) ----
-  /run/vellarium/vellarium mrix,
+  # The word processor and Vellarium Sheets start each other (Blank spreadsheet, Blank document).
+  /run/vellarium/vellarium{,-sheets} mrix,
   /opt/vellarium/bin/** mrix,
-  owner @{HOME}/**/target/release/wordcraft mrix,
-  owner @{HOME}/**/bin/vellarium mrix,
-  /{usr/,}bin/{lp,lpstat,lpoptions,gsettings,fc-cache,speech-dispatcher,sh,dash} mrix,
+  owner @{HOME}/**/release/{wordcraft,gridcraft} mrix,
+  owner @{HOME}/**/bin/vellarium{,-sheets} mrix,
+  /{usr/,}bin/{lp,lpstat,lpoptions,gsettings,fc-cache,speech-dispatcher,sh,dash,zenity} mrix,
   /{usr/,}sbin/ldconfig{,.real} mrix,
   /usr/lib/@{multiarch}/speech-dispatcher-modules/* mrix,
 
@@ -70,6 +74,8 @@ profile vellarium /{run/vellarium/vellarium,opt/vellarium/bin/vellarium,home/*/*
   owner @{HOME}/.local/share/vellarium/** rwk,
   owner @{HOME}/.config/wordcraft/ rw,
   owner @{HOME}/.config/wordcraft/** rwkl,
+  owner @{HOME}/.config/gridcraft/ rw,
+  owner @{HOME}/.config/gridcraft/** rwkl,
   owner @{HOME}/.cache/ rw,
   owner @{HOME}/.cache/** rwk,
   owner @{HOME}/ r,

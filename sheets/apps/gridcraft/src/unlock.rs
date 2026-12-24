@@ -46,6 +46,8 @@ pub struct Gate {
     pub finished: Option<bool>,
     /// Files to open once unlocked (named on the command line).
     pub files: Vec<String>,
+    /// Already unlocked by the program that started this one: the screen passes straight through.
+    open_now: bool,
 }
 
 fn empty() -> Zeroizing<String> {
@@ -63,6 +65,7 @@ impl Gate {
             focused: false,
             finished: None,
             files: Vec::new(),
+            open_now: false,
         }
     }
 
@@ -70,6 +73,14 @@ impl Gate {
     pub fn at_start(files: Vec<String>) -> Self {
         let mut gate = Self::with(if vault::exists() { Mode::Unlock } else { Mode::Create });
         gate.files = files;
+        gate
+    }
+
+    /// Started by the other Vellarium program, which handed over the key: nothing to ask.
+    pub fn handed(files: Vec<String>) -> Self {
+        let mut gate = Self::at_start(files);
+        gate.mode = Mode::Unlock;
+        gate.open_now = true;
         gate
     }
 
@@ -122,6 +133,9 @@ impl Gate {
 
     /// Draws the screen over the whole window. Returns [`Gate::done`].
     pub fn show(&mut self, ui: &mut egui::Ui) -> bool {
+        if self.open_now && vault::is_unlocked() {
+            return true;
+        }
         let ctx = ui.ctx().clone();
         paint_backdrop(&ctx);
         let accent = ACCENT;

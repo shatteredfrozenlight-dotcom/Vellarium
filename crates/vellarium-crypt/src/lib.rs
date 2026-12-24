@@ -27,6 +27,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod handoff;
 pub mod storage;
 
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -38,7 +39,8 @@ use zeroize::Zeroizing;
 const MAGIC: &[u8; 6] = b"SCRIPT";
 const FORMAT_VERSION: u8 = 1;
 pub(crate) const SALT_LEN: usize = 16;
-const KEY_LEN: usize = 32;
+/// Length of the vault's master key, as [`Vault::handoff_key`] hands it over.
+pub const KEY_LEN: usize = 32;
 const NONCE_LEN: usize = 24;
 const TAG_LEN: usize = 16;
 
@@ -375,6 +377,31 @@ impl Vault {
     pub fn decrypt_held(&self, blob: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptError> {
         let mk = self.master_key.as_ref().ok_or(CryptError::Locked)?;
         open_with_master(mk, &parse(blob)?)
+    }
+
+    /// A copy of the held master key, to hand to another Vellarium program this one starts (the
+    /// word processor and the spreadsheet share one vault and one unlock; see [`handoff`]). The copy
+    /// is wiped when dropped. Fails when locked.
+    pub fn handoff_key(&self) -> Result<Zeroizing<[u8; KEY_LEN]>, CryptError> {
+        let mk = self.master_key.as_ref().ok_or(CryptError::Locked)?;
+        Ok(Zeroizing::new(**mk))
+    }
+
+    /// An unlocked vault from a master key handed over by the Vellarium program that started this
+    /// one, and the vault's stored `salt`, `params` and `wrapped_mk`. No passphrase is involved:
+    /// the caller vouches for the key (it came down a pipe from the parent process).
+    pub fn from_handoff(
+        key: &[u8; KEY_LEN],
+        salt: [u8; SALT_LEN],
+        params: KdfParams,
+        wrapped_mk: &[u8],
+        policy: KeyPolicy,
+    ) -> Result<Vault, CryptError> {
+        if wrapped_mk.len() != WRAPPED_MK_LEN {
+            return Err(CryptError::BadFormat);
+        }
+        params.check()?;
+        Ok(Vault { master_key: Some(Zeroizing::new(*key)), wrapped_mk: wrapped_mk.to_vec(), salt, params, policy })
     }
 
     /// Drop (and thereby wipe) the held key. The vault must be unlocked again to be used.

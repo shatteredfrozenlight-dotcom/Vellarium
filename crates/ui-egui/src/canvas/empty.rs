@@ -26,6 +26,12 @@ pub(crate) fn empty_state(app: &mut WordApp, ui: &mut Ui) {
             app.canvas.focus_page_after_pass();
         }
         ui.add_space(2.0);
+        if clicked(&Button::new(tl!("Blank spreadsheet")).id_salt("empty-spreadsheet").show(ui))
+            && let Err(e) = crate::backstage::new_spreadsheet(app)
+        {
+            app.status(e);
+        }
+        ui.add_space(2.0);
         if clicked(&Button::new(tl!("Browse…")).id_salt("empty-browse").show(ui)) {
             let _ = app.run("ui.openFileDialog", json!({}));
         }

@@ -95,7 +95,8 @@ impl App {
     fn vault_screen(&mut self, ctx: &egui::Context, request: VaultRequest) {
         match request {
             VaultRequest::Lock => {
-                wordcraft_engine::vault::lock();
+                // Every Vellarium program this one started locks too.
+                wordcraft_engine::vault::lock_everywhere();
                 // Leave no readable copy of a document on the clipboard.
                 wordcraft_ui_egui::system_clipboard::clear_own_copy(ctx);
                 self.gate = Some(unlock::Gate::locked());
@@ -130,6 +131,10 @@ impl App {
     fn logic_pass(&mut self, ctx: &egui::Context, frame: Option<&eframe::Frame>) {
         if let Some(request) = self.app.vault_request.take() {
             self.vault_screen(ctx, request);
+        }
+        // The program that started this one locked: so does this one.
+        if PARENT_LOCKED.swap(false, std::sync::atomic::Ordering::Relaxed) && self.gate.as_ref().is_none_or(|g| g.mode == unlock::Mode::Change) {
+            self.vault_screen(ctx, VaultRequest::Lock);
         }
         if self.gate.is_none() {
             self.idle_lock(ctx);
@@ -513,6 +518,40 @@ fn app_icon() -> Option<egui::IconData> {
     eframe::icon_data::from_png_bytes(png).map_err(|e| log::warn!("app icon: {e}")).ok()
 }
 
+use wordcraft_engine::vault::handoff;
+
+/// Set when the Vellarium program that started this one locks (see [`receive_handoff`]).
+static PARENT_LOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Wakes the window when [`PARENT_LOCKED`] is set, so it locks even with nothing else to draw.
+static HANDOFF_WAKE: OnceLock<egui::Context> = OnceLock::new();
+
+/// Read the vault key the starting program sent on standard input and open the vault with it, then
+/// keep listening there for its lock. `false` (the unlock screen asks) if there was no key or it
+/// belongs to some other vault.
+fn receive_handoff() -> bool {
+    let handed = match handoff::read_key(&mut std::io::stdin().lock()) {
+        Ok(h) => h,
+        Err(e) => {
+            log::warn!("vault hand-off: {e}");
+            return false;
+        }
+    };
+    if let Err(e) = wordcraft_engine::vault::unlock_handed(&handed) {
+        log::warn!("vault hand-off: {e}");
+        return false;
+    }
+    drop(handed);
+    std::thread::spawn(|| {
+        handoff::watch(&mut std::io::stdin().lock(), || {
+            PARENT_LOCKED.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(ctx) = HANDOFF_WAKE.get() {
+                ctx.request_repaint();
+            }
+        });
+    });
+    true
+}
+
 const USAGE: &str = "\
 wordcraft — the Vellarium desktop app
 
@@ -521,6 +560,7 @@ USAGE:
 
 OPTIONS:
   --sample                     open the sample document
+  --blank                      start on a blank document instead of File › Home
   --version                    print the version
   -h, --help                   print this help
 ";
@@ -798,6 +838,8 @@ fn main() -> eframe::Result {
     }
     let mut flags = ControlOptions::default();
     let mut sample = false;
+    let mut blank = false;
+    let mut handed_off = false;
     let (args, other_files) = text_args(arguments);
     // The Launcher's own hand-off: `--` ends the options, so nothing after it is read as one and
     // the separator itself never becomes a document.
@@ -839,6 +881,9 @@ fn main() -> eframe::Result {
                 None => missing_value = Some("--control-token-file"),
             },
             "--sample" => sample = true,
+            // Started from Vellarium Sheets' Blank document: a blank document, not the Start screen.
+            "--blank" => blank = true,
+            a if a == handoff::FLAG => handed_off = true,
             "--version" => {
                 // A nightly build reported its channel line before this parser ran.
                 println!("wordcraft {} ({})", env!("CARGO_PKG_VERSION"), build_sha());
@@ -883,6 +928,8 @@ fn main() -> eframe::Result {
         complain(format_args!("this build has no control server; start it without --control"));
         std::process::exit(2);
     }
+    // Started by Vellarium Sheets: its vault key comes down standard input, so there's no second unlock.
+    let handed = handed_off && receive_handoff();
     let nightly = launch_profile::current().is_nightly();
     let settings_dir = wordcraft_control_key::settings_dir();
     // The log file lives in the settings directory, next to the preferences; opened after the
@@ -1012,6 +1059,7 @@ fn main() -> eframe::Result {
     let creator: eframe::AppCreator<'static> = Box::new(move |cc| {
         let ctx = cc.egui_ctx.clone();
         let _ = repaint.set(ctx.clone());
+        let _ = HANDOFF_WAKE.set(ctx.clone());
         let wake = {
             let ctx = ctx.clone();
             move || ctx.request_repaint()
@@ -1097,11 +1145,11 @@ fn main() -> eframe::Result {
         // Nothing to open (no files, no sample, no control channel driving the editor): start
         // on File › Home, as Word does (#766), unless the Start screen option is off. Files
         // the OS hands over later open on top of it and close it.
-        if files.is_empty() && other_files.is_empty() && !sample && control.port.is_none() {
+        if files.is_empty() && other_files.is_empty() && !sample && !blank && control.port.is_none() {
             app.start_screen();
         }
         // The files named here wait for the vault: the unlock screen opens them once it is open.
-        let gate = Some(unlock::Gate::at_start(files, other_files));
+        let gate = Some(if handed { unlock::Gate::handed(files, other_files) } else { unlock::Gate::at_start(files, other_files) });
         // The personal agent files, the session record and the control token all live in the
         // profile; the app's own services are built with the nightly rule in mind.
         if let Some(warning) = &session_health_warning {

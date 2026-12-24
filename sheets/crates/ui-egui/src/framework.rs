@@ -128,9 +128,7 @@ impl SheetApp {
             // Opening a file in another app or showing it in the file manager (or any request a later
             // framework adds) would hand it outside the
             // sandbox; files leave only through Save a Copy.
-            _ => {
-                Err("Vellarium Sheets doesn't hand files to other apps. Save a copy instead.".to_owned())
-            }
+            _ => Err("Vellarium Sheets doesn't hand files to other apps. Save a copy instead.".to_owned()),
         }
     }
 

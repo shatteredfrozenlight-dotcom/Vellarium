@@ -389,11 +389,44 @@ fn works_without_document(page: &str) -> bool {
 }
 
 /// The built-in templates in gallery order: display label and the `file.new` template id.
-const TEMPLATES: [(&str, &str); 5] =
-    [("Blank document", "blank"), ("Studio handbook", "sample"), ("Letter", "letter"), ("Résumé", "resume"), ("Report", "report")];
+/// Blank spreadsheet ([`SPREADSHEET`]) starts Vellarium Sheets instead of making a document.
+const TEMPLATES: [(&str, &str); 6] = [
+    ("Blank document", "blank"),
+    ("Blank spreadsheet", SPREADSHEET),
+    ("Studio handbook", "sample"),
+    ("Letter", "letter"),
+    ("Résumé", "resume"),
+    ("Report", "report"),
+];
+
+/// The template id of Blank spreadsheet.
+pub(crate) const SPREADSHEET: &str = "spreadsheet";
 
 /// How many templates Home shows before "More templates" (the rest are on New).
-const HOME_TEMPLATES: usize = 4;
+const HOME_TEMPLATES: usize = 5;
+
+/// Make a new document from the built-in template `id`, or for Blank spreadsheet start Vellarium
+/// Sheets, already unlocked with this window's vault key. File closes once a document is made.
+pub(crate) fn use_template(app: &mut WordApp, id: &str) -> Result<(), String> {
+    if id == SPREADSHEET {
+        return new_spreadsheet(app);
+    }
+    app.run("file.new", json!({"template": id}))?;
+    app.ui.backstage = false;
+    app.canvas.focus_page_after_pass();
+    Ok(())
+}
+
+/// Start Vellarium Sheets on a blank workbook. The vault's key goes to it down a pipe
+/// (`vault::launch_unlocked`), so it opens without asking for the passphrase again, and it locks
+/// when this window locks.
+pub(crate) fn new_spreadsheet(app: &mut WordApp) -> Result<(), String> {
+    let sheets = wordcraft_engine::vault::handoff::sibling("VELLARIUM_SHEETS_BIN", &["vellarium-sheets", "gridcraft"])
+        .ok_or_else(|| "Vellarium Sheets isn't installed beside Vellarium. Run the installer again.".to_string())?;
+    wordcraft_engine::vault::launch_unlocked(&sheets, &[])?;
+    app.status("Vellarium Sheets is opening a blank spreadsheet in its own window.");
+    Ok(())
+}
 
 /// The templates whose English or translated label, or id, contains `query` (case-insensitive;
 /// the id lets "resume" find "Résumé"); all of them for an empty query.

@@ -88,6 +88,10 @@ impl ThumbSource<ThumbKey> for TemplateThumbs {
 
     fn render(&self, key: &ThumbKey, request: &ThumbRequest) -> ThumbRender {
         let ThumbKey::Template(id) = key else { return ThumbRender::Blank };
+        if id == super::SPREADSHEET {
+            let (wide, high) = page_aspect(&self.region);
+            return ThumbRender::Ready(spreadsheet_picture(request.side, wide, high));
+        }
         let mut session = wordcraft_engine::Session::new(wordcraft_doc::Document::new());
         session.system_region = self.region.clone();
         session.normal_store = self.normal_store.clone();
@@ -102,6 +106,32 @@ impl ThumbSource<ThumbKey> for TemplateThumbs {
         let pixels = image.to_straight();
         ThumbRender::Ready(egui::ColorImage::from_rgba_unmultiplied([image.width as usize, image.height as usize], &pixels))
     }
+}
+
+/// Blank spreadsheet's picture: empty cells under a tinted header row and column, shaped like the
+/// other templates' pages (`wide` by `high`) with the longest side `side` pixels.
+fn spreadsheet_picture(side: u32, wide: u16, high: u16) -> egui::ColorImage {
+    let long = side.max(16) as f32;
+    let (wide, high) = (f32::from(wide.max(1)), f32::from(high.max(1)));
+    let scale = long / wide.max(high);
+    let (w, h) = (((wide * scale) as usize).max(12), ((high * scale) as usize).max(12));
+    let cell = (w / 6).max(4);
+    let row = (cell * 2 / 5).max(3);
+    let mut image = egui::ColorImage::filled([w, h], egui::Color32::WHITE);
+    let header = egui::Color32::from_rgb(0xEE, 0xEF, 0xF2);
+    let line = egui::Color32::from_rgb(0xD4, 0xD7, 0xDD);
+    for y in 0..h {
+        for x in 0..w {
+            let px = &mut image.pixels[y * w + x];
+            if y < row || x < cell / 2 {
+                *px = header;
+            }
+            if y % row == 0 || (x + cell / 2) % cell == 0 {
+                *px = line;
+            }
+        }
+    }
+    image
 }
 
 #[cfg(test)]

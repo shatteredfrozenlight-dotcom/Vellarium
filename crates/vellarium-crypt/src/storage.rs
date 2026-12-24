@@ -143,6 +143,19 @@ pub fn open_vault(vault_dir: &Path, passphrase: &[u8], policy: KeyPolicy) -> Res
     Vault::unlock(passphrase, meta.salt, meta.params, &meta.wrapped_mk, policy)
 }
 
+/// Open the vault in `vault_dir` with a master key another Vellarium program handed over
+/// ([`crate::handoff`]). `wrapped_mk` is the handing program's copy of the wrapped key: it must
+/// match this folder's `vault.meta`, so a key for some other vault (another home folder, a vault
+/// made again since) is refused rather than used to seal files nothing else could open.
+pub fn open_vault_with_key(vault_dir: &Path, key: &[u8; crate::KEY_LEN], wrapped_mk: &[u8], policy: KeyPolicy) -> Result<Vault, CryptError> {
+    let raw = fs::read(meta_path(vault_dir)).map_err(|_| CryptError::Io)?;
+    let meta = VaultMeta::from_bytes(&raw)?;
+    if meta.wrapped_mk != wrapped_mk {
+        return Err(CryptError::WrongPassphrase);
+    }
+    Vault::from_handoff(key, meta.salt, meta.params, &meta.wrapped_mk, policy)
+}
+
 /// Change a vault's passphrase: re-wrap the master key under `new_passphrase` and rewrite
 /// `vault.meta` atomically. `vault` must be unlocked; it is updated in place. No document is
 /// re-encrypted, so this is a single small write — if it fails, the old `vault.meta` stands and the
@@ -277,6 +290,22 @@ mod tests {
         create_vault(&vdir, b"pw", TEST, KeyPolicy::PerSession).unwrap();
         assert_eq!(fs::metadata(&vdir).unwrap().permissions().mode() & 0o777, 0o700);
         fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn a_handed_over_key_opens_only_its_own_vault() {
+        let (d, other) = (tmpdir().join("v"), tmpdir().join("v"));
+        let parent = create_vault(&d, b"correct horse battery", TEST, KeyPolicy::PerSession).unwrap();
+        let sealed = parent.encrypt_for(b"Salary forecast").unwrap();
+        let key = parent.handoff_key().unwrap();
+        let child = open_vault_with_key(&d, &key, parent.wrapped_master(), KeyPolicy::PerSession).unwrap();
+        assert_eq!(&child.decrypt_held(&sealed).unwrap()[..], b"Salary forecast");
+        // Another vault (a different folder, or one made again) refuses the key.
+        let _ = create_vault(&other, b"correct horse battery", TEST, KeyPolicy::PerSession).unwrap();
+        assert!(open_vault_with_key(&other, &key, parent.wrapped_master(), KeyPolicy::PerSession).is_err());
+        let mut locked = parent;
+        locked.lock();
+        assert!(locked.handoff_key().is_err());
     }
 
     #[test]

@@ -421,6 +421,30 @@ fn tile(ui: &mut Ui, label: &str, sample: Option<usize>) -> egui::Response {
     resp
 }
 
+/// A tile like [`tile`], but its picture is a page of text: Blank document, which opens the word processor.
+fn document_tile(ui: &mut Ui, label: &str) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(150.0, 140.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    let p = ui.painter();
+    let thumb = Rect::from_min_size(rect.min, vec2(rect.width(), 104.0));
+    p.rect_filled(thumb, 4.0, t.grid_bg);
+    let edge = if resp.hovered() { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.ribbon_border) };
+    // A portrait page in the middle, with a few lines of "text".
+    let page = Rect::from_center_size(thumb.center(), vec2(64.0, thumb.height() - 16.0));
+    p.rect_stroke(page, 2.0, Stroke::new(1.0, t.gridline), StrokeKind::Inside);
+    let line = page.shrink2(vec2(9.0, 11.0));
+    for i in 0..7 {
+        let w = if i % 3 == 2 { line.width() * 0.6 } else { line.width() };
+        let y = line.top() + i as f32 * 10.0;
+        p.line_segment([pos2(line.left(), y), pos2(line.left() + w, y)], Stroke::new(1.5, t.gridline));
+    }
+    p.rect_stroke(thumb, 4.0, edge, StrokeKind::Inside);
+    let galley = p.layout(label.to_string(), theme::ui_font(12.5), t.text, rect.width());
+    p.galley(pos2(rect.left(), thumb.bottom() + 6.0), galley, t.text);
+    resp
+}
+
 /// Blank workbook and the built-in samples.
 fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
     let lang = app.ui.language;
@@ -430,6 +454,14 @@ fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
             app.run_or_alert("file.new", json!({}));
             out.close = true;
         }
+        // The word processor, started already unlocked with this window's vault key (one passphrase
+        // for both; it locks when this window locks).
+        if document_tile(ui, lang.tr("Blank document")).clicked() {
+            match new_document() {
+                Ok(()) => app.message = Some(("Vellarium".into(), "The word processor is opening a blank document in its own window.".into())),
+                Err(e) => app.message = Some(("Vellarium".into(), e)),
+            }
+        }
         for (i, (name, title)) in gridcraft_engine::sample::SAMPLES.iter().enumerate() {
             if tile(ui, title, Some(i)).clicked() {
                 app.run_or_alert("file.new", json!({"sample": name}));
@@ -437,6 +469,13 @@ fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
             }
         }
     });
+}
+
+/// Start Vellarium's word processor on a blank document, already unlocked.
+fn new_document() -> Result<(), String> {
+    let words = gridcraft_engine::vault::handoff::sibling("VELLARIUM_WORDS_BIN", &["vellarium", "wordcraft"])
+        .ok_or_else(|| "Vellarium's word processor isn't installed beside Vellarium Sheets. Run the installer again.".to_string())?;
+    gridcraft_engine::vault::launch_unlocked(&words, &[std::ffi::OsStr::new("--blank")])
 }
 
 /// File name and folder of a recent path, split as text.
