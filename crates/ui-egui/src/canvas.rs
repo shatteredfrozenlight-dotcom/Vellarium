@@ -811,7 +811,10 @@ fn run_page_tool(app: &mut WordApp, ui: &Ui, layout: &Arc<DocLayout>, body: &Pag
 /// The paper under each page, as the page raster draws it without a page color.
 fn paper_color(app: &WordApp) -> Color32 {
     let p = page_render_options(app, false).blank_paper();
-    Color32::from_rgb(p.0, p.1, p.2)
+    let paper = Color32::from_rgb(p.0, p.1, p.2);
+    // A dark page is glass, and its picture carries the glass ([`source::glass_paper`]): the page
+    // view draws no paper of its own under it, which would stack and turn the glass solid.
+    if source::glass_alpha(app).is_some() { Color32::TRANSPARENT } else { paper }
 }
 
 /// Read Mode: the reading columns, with the page-turn row under them.
@@ -934,8 +937,12 @@ fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rec
         .filter(|(_, id)| !crate::app::command_board::command_enabled(app, id))
         .fold(EditSet::NONE, |set, (command, _)| set.with(command));
     let animations = app.animations_on();
+    // A glass page has a fine edge instead of a drop shadow: a shadow under see-through glass
+    // would darken it and hide the glow it is meant to show.
+    let border = if source::glass_alpha(app).is_some() { craft::ui::canvas::PageBorder::Line } else { craft::ui::canvas::PageBorder::DropShadow };
     let out = PageView::new(tl!("Document"), &source, &mut state, paper)
         .options(options)
+        .border(border)
         // Hide White Space cuts each page to its text area: without the bodies the pages show whole.
         .bodies(&bodies)
         .navigation(navigation_options(animations))

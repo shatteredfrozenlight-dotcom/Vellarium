@@ -44,6 +44,9 @@ pub(super) struct WordPages {
     /// The page that holds the caret. Its pictures (the whole page and the part in view) are rendered in the pass that
     /// asks for them, so a typed letter shows in the frame of its key, up to `SYNC_PIXELS`; every other page renders on a worker.
     caret_page: Option<usize>,
+    /// Vellarium: on a dark page, how solid the page's glass is (0-255). The paper becomes see-through
+    /// tinted glass over the window's glow, as the title bar and ribbon are; the writing stays solid.
+    glass: Option<u8>,
 }
 
 /// The page view asks for pictures whose longest side is a multiple of this many pixels
@@ -73,10 +76,11 @@ impl WordPages {
     ) -> Self {
         let view_scale = view_scale.filter(|scale| scale.is_finite() && *scale > 0.0);
         let placed = if view_scale.is_some() { app.canvas.settled_pages.clone() } else { Vec::new() };
+        let glass = glass_alpha(app);
         let view = {
             // A picture rasterised for another zoom is not this zoom's, even where the side asked for is the same.
             let mut h = DefaultHasher::new();
-            (view_key(app, dim_body, hidden.as_ref().map(|(_, p)| p)), view_scale.map(f32::to_bits)).hash(&mut h);
+            (view_key(app, dim_body, hidden.as_ref().map(|(_, p)| p)), view_scale.map(f32::to_bits), glass).hash(&mut h);
             h.finish()
         };
         let (smoothing, screen_text) = (app.session.prefs.text_smoothing, crate::screen_text::current());
@@ -95,7 +99,7 @@ impl WordPages {
             }
         };
         let keys = RefCell::new(std::mem::take(&mut app.canvas.page_keys));
-        WordPages { doc, layout: layout.clone(), keys, view, options, hidden, view_scale, placed, smoothing, screen_text, caret_page }
+        WordPages { doc, layout: layout.clone(), keys, view, options, hidden, view_scale, placed, smoothing, screen_text, caret_page, glass }
     }
 
     /// The pass's document snapshot, shared with the accessibility describer so the pass holds one copy.
@@ -177,18 +181,23 @@ impl ThumbSource<usize> for WordPages {
     fn render(&self, page: &usize, request: &ThumbRequest) -> ThumbRender {
         let index = *page;
         let Some(RasterPlan { whole, area, scale, pixels, options }) = self.plan(index, request) else { return ThumbRender::Blank };
-        let (doc, layout) = (Arc::clone(&self.doc), Arc::clone(&self.layout));
+        let (doc, layout, glass) = (Arc::clone(&self.doc), Arc::clone(&self.layout), self.glass);
         // The caret's page renders in the pass that asks for it, so a typed letter shows in the frame of its key,
         // when it is small enough (`SYNC_PIXELS`); everything else renders on a worker.
         let draw = move || -> Option<egui::ColorImage> {
             let page = layout.pages.get(index)?;
-            let img = if let Some((w, h)) = pixels {
+            let mut img = if let Some((w, h)) = pixels {
                 wordcraft_render::render_area_to(&doc, page, area, w, h, &options)
             } else if whole {
                 wordcraft_render::render_page(&doc, page, scale, &options)
             } else {
                 wordcraft_render::render_area(&doc, page, area, scale, &options)
             };
+            // The picture is the glass: the page view draws no paper under it on a dark page
+            // (`canvas::paper_color`), so the page is one see-through layer.
+            if let Some(alpha) = glass {
+                glass_paper(&mut img.pixels, alpha, options.dark_paper);
+            }
             // Both are premultiplied RGBA8, so the pixels go across as they are.
             Some(egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels))
         };
@@ -197,6 +206,41 @@ impl ThumbSource<usize> for WordPages {
             return draw().map_or(ThumbRender::Blank, ThumbRender::Ready);
         }
         ThumbRender::Later(Box::new(move |_cancel| Ok(draw().map_or(LoadedPicture::Blank, LoadedPicture::Image))))
+    }
+}
+
+/// How solid a dark page's glass is, from File › Options' panel opacity (a little more solid than
+/// the panels, so text sits on a calmer surface); `None` for a light page, which stays paper.
+pub(super) fn glass_alpha(app: &WordApp) -> Option<u8> {
+    if !super::pages::dark_page(app) {
+        return None;
+    }
+    let percent = (u16::from(app.ui.glass.opacity) + 15).min(95);
+    Some((percent * 255 / 100) as u8)
+}
+
+/// Turn a dark page's grey paper (`paper`, every channel) into glass: paper pixels keep `alpha` of
+/// their colour and let the rest through, writing stays solid, and the antialiased edges in between blend, so text over the
+/// glass looks as it did over the paper.
+/// Pixels are premultiplied RGBA. A pixel `c` reads as paper `P` mixed toward its ink by `t`
+/// (how far it is from the paper, as a share of the furthest any channel can be); it becomes
+/// alpha `a + (1 - a) t` with colour `c - (1 - alpha) P`, the paper's part made see-through.
+pub(super) fn glass_paper(pixels: &mut [u8], alpha: u8, paper: u8) {
+    let a = f32::from(alpha) / 255.0;
+    let p = f32::from(paper);
+    let span = (255.0 - p).max(p).max(1.0);
+    for px in pixels.chunks_exact_mut(4) {
+        if px[3] != 255 {
+            continue;
+        }
+        let far = px[..3].iter().map(|&c| (f32::from(c) - p).abs()).fold(0.0, f32::max);
+        let t = (far / span).min(1.0);
+        let out = a + (1.0 - a) * t;
+        let keep = (1.0 - out) * p;
+        for c in &mut px[..3] {
+            *c = (f32::from(*c) - keep).clamp(0.0, out * 255.0).round() as u8;
+        }
+        px[3] = (out * 255.0).round() as u8;
     }
 }
 
@@ -210,5 +254,26 @@ impl PageSource for WordPages {
             Some(p) => Size::new(dim(p.w, 1e5), dim(p.h, 1e6)),
             None => Size::new(72.0, 72.0),
         }
+    }
+}
+
+#[cfg(test)]
+mod glass_tests {
+    use super::glass_paper;
+
+    /// A glass page lets the window show through its paper but keeps its writing solid, and an
+    /// antialiased edge lands in between.
+    #[test]
+    fn a_glass_page_is_see_through_paper_under_solid_writing() {
+        let paper = wordcraft_render::DARK_PAPER;
+        let edge = paper + (255 - paper) / 2;
+        let mut px = vec![paper, paper, paper, 255, 255, 255, 255, 255, edge, edge, edge, 255];
+        glass_paper(&mut px, 180, paper);
+        let (bare, ink, half) = (px[3], px[7], px[11]);
+        assert!(bare < 255, "paper is see-through");
+        assert_eq!(ink, 255, "writing stays solid");
+        assert!(bare < half && half < ink, "an edge is between the two");
+        // Premultiplied: no channel brighter than its pixel's alpha.
+        assert!(px.chunks_exact(4).all(|p| p[..3].iter().all(|&c| c <= p[3])));
     }
 }

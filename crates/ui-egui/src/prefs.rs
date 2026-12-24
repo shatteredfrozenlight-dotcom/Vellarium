@@ -238,7 +238,9 @@ impl Default for Prefs {
             read_aloud_rate: 1.0,
             read_aloud_skip_citations: true,
             keytips_enabled: true,
-            dark_page: false,
+            // Vellarium: the page is glass, in the theme, from the first start (View › Switch Modes
+            // for white paper; Preview always shows the printed page).
+            dark_page: true,
             numerals: wordcraft_layout::NumeralMode::default(),
             check_spelling: true,
             caret_animation: true,
