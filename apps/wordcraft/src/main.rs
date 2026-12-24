@@ -1002,6 +1002,15 @@ fn main() -> eframe::Result {
     };
     #[cfg(not(all(unix, not(target_os = "macos"))))]
     let x11 = false;
+    // Vellarium: the window's own glass title bar, with its own minimise, maximise and close buttons,
+    // instead of the desktop's frame on top of it (two bars, one of them not themed).
+    // VELLARIUM_TITLEBAR=system brings the desktop's frame back; tiling desktops keep theirs.
+    let frame = craft::window::policy::decide_for(
+        craft::window::Prefix::new("VELLARIUM"),
+        if x11 { craft::window::policy::Backend::X11 } else { craft::window::policy::Backend::from_env() },
+        craft::window::policy::TitleBarPref::Integrated,
+    );
+    options.viewport = craft::window::policy::apply(options.viewport, &frame.frame);
     // What the OS asks of a running app arrives here; its wake repaints once the window exists.
     let repaint: Arc<OnceLock<egui::Context>> = Arc::new(OnceLock::new());
     let (intake, sender) = FileIntake::new(Wake::new({
@@ -1080,7 +1089,8 @@ fn main() -> eframe::Result {
             .app_id(wordcraft_ui_egui::os_window::app_id())
             .system(SystemReader::start(wake))
             .clipboard(Clipboard::new(SystemClipboard::new().decoder(decode_png)))
-            .placement(placement);
+            .placement(placement)
+            .frame(frame);
         // The runtime and eframe must agree on the root.
         if windowless_in_app.load(std::sync::atomic::Ordering::Relaxed) {
             spec = spec.windowless_root();

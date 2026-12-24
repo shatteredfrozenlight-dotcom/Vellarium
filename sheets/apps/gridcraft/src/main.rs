@@ -804,8 +804,11 @@ fn main() -> eframe::Result<()> {
     // Vellarium: they wait behind the vault screen and open once it is unlocked (`App::ui`).
     let gate = if handed { unlock::Gate::handed(files.clone()) } else { unlock::Gate::at_start(files.clone()) };
     // Linux/BSD: Excel's layout — no window-manager title bar above ours; our title bar carries the
-    // window controls. `GRIDCRAFT_SYSTEM_TITLEBAR=1` keeps the system frame.
-    app.window_controls = cfg!(not(any(target_os = "macos", target_os = "windows"))) && std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_none();
+    // window controls. `VELLARIUM_TITLEBAR=system` (as for the word processor) or
+    // `GRIDCRAFT_SYSTEM_TITLEBAR=1` keeps the system frame.
+    let system_frame = std::env::var("VELLARIUM_TITLEBAR").is_ok_and(|v| matches!(v.trim(), "system" | "desktop"))
+        || std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_some();
+    app.window_controls = cfg!(not(any(target_os = "macos", target_os = "windows"))) && !system_frame;
     // The window carries its channel's name and OS app id: a nightly window is never mistaken for
     // the stable one by a dock, a window manager rule or the taskbar (Windows AUMID above). A
     // Flatpak package carries its own id instead, which is what its .desktop file and portal name.
