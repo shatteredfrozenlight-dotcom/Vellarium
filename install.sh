@@ -209,6 +209,20 @@ StartupWMClass=ai.storyteller.gridcraft
 DESKTOP
 update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 
+# A Vellarium icon on the desktop (VELLARIUM_DESKTOP_ICON=n to skip). Marked trusted, so Mint's
+# desktop starts it on a double-click instead of asking whether to trust it.
+DESK=$(xdg-user-dir DESKTOP 2>/dev/null || true)
+[ -n "$DESK" ] && [ "$DESK" != "$HOME" ] || DESK="$HOME/Desktop"
+ANS="${VELLARIUM_DESKTOP_ICON:-}"
+if [ -z "$ANS" ] && [ -t 0 ] && [ -d "$DESK" ]; then printf "Put a Vellarium icon on your desktop? [Y/n] "; read -r ANS || ANS=y; fi
+case "$ANS" in n*|N*) ;; *)
+  if [ -d "$DESK" ]; then
+    install -m 0755 "$HOME/.local/share/applications/vellarium.desktop" "$DESK/vellarium.desktop"
+    gio set -t string "$DESK/vellarium.desktop" metadata::trusted true >/dev/null 2>&1 || true
+    say "Desktop icon: $DESK/vellarium.desktop"
+  fi ;;
+esac
+
 # Fonts: free, openly licensed, from your distribution's signed sources (Debian, Ubuntu, Mint).
 if command -v apt-get >/dev/null 2>&1; then
   FONTS="fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea fonts-croscore fonts-dejavu fonts-noto-core fonts-noto-mono fonts-noto-ui-core fonts-noto-color-emoji fonts-open-sans fonts-roboto fonts-lato fonts-ebgaramond fonts-ebgaramond-extra fonts-inter fonts-firacode fonts-jetbrains-mono fonts-ibm-plex fonts-cantarell fonts-urw-base35 fonts-linuxlibertine fonts-sil-gentiumplus fonts-sil-charis fonts-sil-andika fonts-cascadia-code fonts-hack fonts-montserrat fonts-texgyre fonts-lmodern fonts-stix fonts-ubuntu fonts-ubuntu-classic fonts-quicksand fonts-comfortaa fonts-dancingscript fonts-league-spartan fonts-oxygen fonts-courier-prime fonts-alegreya-sans fonts-atkinson-hyperlegible fonts-junicode fonts-go fonts-mononoki fonts-oldstandard fonts-gfs-didot fonts-sil-scheherazade fonts-sil-padauk"
