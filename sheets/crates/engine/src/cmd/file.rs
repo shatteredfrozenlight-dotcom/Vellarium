@@ -179,12 +179,14 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
     // Only a field the user was not told about yet raises the notice: a known path is no proof,
     // since a Distinct Count added after an earlier save is still unreported.
     let distinct = distinct_count_fields(wb);
-    let distinct_notice = kind == Some(crate::io::FileKind::Xlsx) && distinct.iter().any(|f| !d.distinct_disclosed.contains(f));
-    if kind == Some(crate::io::FileKind::Xlsx) {
+    // A vault workbook is an .xlsx inside its seal, so it counts as one here and below.
+    let xlsx = matches!(kind, Some(crate::io::FileKind::Xlsx | crate::io::FileKind::Vault));
+    let distinct_notice = xlsx && distinct.iter().any(|f| !d.distinct_disclosed.contains(f));
+    if xlsx {
         d.distinct_disclosed = distinct;
     }
     // Only a full-fidelity format clears the dirty flag and becomes the document's file.
-    if matches!(kind, Some(crate::io::FileKind::Xlsx | crate::io::FileKind::Json)) {
+    if matches!(kind, Some(crate::io::FileKind::Xlsx | crate::io::FileKind::Vault | crate::io::FileKind::Json)) {
         // The new file is the workbook's own now, so `CELL("filename")` reports it (#1489). Set
         // before the `saved` snapshot, or the workbook would read as dirty the moment it was
         // saved; and only when it changes, so an ordinary Save does not clone the workbook.

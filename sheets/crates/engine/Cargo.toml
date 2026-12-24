@@ -21,6 +21,8 @@ web-time = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 gridcraft-xlsx = { workspace = true }
+vellarium-crypt = { workspace = true }
+zeroize = { workspace = true }
 craft-csv = { workspace = true }
 craft-html = { workspace = true }
 encoding_rs = { workspace = true }
@@ -44,3 +46,7 @@ zip = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3.27"
+
+[features]
+# For the interface tests: one throwaway vault for the whole test process (vault::open_test_vault).
+test-support = []

@@ -35,8 +35,23 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     ui.add_space(18.0);
     section(ui, lang, "Options|Save");
     let mut autosave = app.ui.autosave;
-    if ui.checkbox(&mut autosave, lang.tr("Save .xlsx workbooks automatically after every change")).changed() {
+    if ui.checkbox(&mut autosave, lang.tr("Save .xlsx and sealed .vsheet workbooks automatically after every change")).changed() {
         app.toggle_autosave();
+    }
+    // Vellarium: the idle lock of the vault (the desktop app's frame loop does the locking).
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        ui.add_space(18.0);
+        section(ui, lang, "Vellarium");
+        let label = |m: u16| if m == 0 { lang.tr("Never").to_string() } else { format!("{m} {}", lang.tr("minutes")) };
+        ui.horizontal(|ui| {
+            ui.label(lang.tr("Lock Vellarium when idle for:"));
+            egui::ComboBox::from_id_salt("backstage_auto_lock").selected_text(label(app.ui.auto_lock_minutes)).show_ui(ui, |ui| {
+                for m in [0u16, 5, 15, 30, 60] {
+                    ui.selectable_value(&mut app.ui.auto_lock_minutes, m, label(m));
+                }
+            });
+        });
     }
     #[cfg(not(target_arch = "wasm32"))]
     let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) else { return };

@@ -147,6 +147,17 @@ pub struct UiState {
     /// [`INTERFACE_SCALE_MIN`]..=[`INTERFACE_SCALE_MAX`]; a malformed saved value reads as 100.
     #[serde(deserialize_with = "lenient_interface_scale")]
     pub interface_scale: u16,
+    /// Vellarium: lock the vault after this many idle minutes (0: never).
+    pub auto_lock_minutes: u16,
+}
+
+/// What File › Lock Vellarium and File › Passphrase ask of the desktop app, which owns the vault screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VaultRequest {
+    /// Wipe the key and cover the window until the passphrase is entered again.
+    Lock,
+    /// Show the change-passphrase screen.
+    ChangePassphrase,
 }
 
 pub const INTERFACE_SCALE_MIN: u16 = 75;
@@ -183,6 +194,7 @@ impl Default for UiState {
             keytip_invoke_next: None,
             language: i18n::Language::En,
             interface_scale: 100,
+            auto_lock_minutes: 15,
         }
     }
 }
@@ -261,6 +273,8 @@ pub struct SheetApp {
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
     pub backstage: Option<backstage::Backstage>,
     pub message: Option<(String, String)>,
+    /// A request for the vault screen (Lock, Passphrase), taken by the desktop app's frame loop.
+    pub vault_request: Option<VaultRequest>,
     pub toast: Option<(String, f64)>,
     /// Dismissible info bar under the ribbon (open-time notices).
     pub notice: Option<Notice>,

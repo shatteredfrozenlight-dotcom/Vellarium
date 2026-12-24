@@ -37,6 +37,7 @@ mod nightly_session;
 mod print;
 mod process_identity;
 mod profile_root;
+mod unlock;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -59,10 +60,68 @@ struct App {
     nightly: nightly_session::Shared,
     /// Whether this window already told the user the previous session did not finish.
     nightly_notice_shown: bool,
+    /// The vault screen while the vault is locked (or the passphrase is being changed). Nothing of the
+    /// app runs or shows while it is up.
+    gate: Option<unlock::Gate>,
+    /// The last keyboard or pointer input, for the idle auto-lock.
+    last_activity: std::time::Instant,
+}
+
+impl App {
+    /// File › Lock Vellarium, File › Passphrase, or the idle lock.
+    fn vault_screen(&mut self, ctx: &egui::Context, request: gridcraft_ui_egui::VaultRequest) {
+        match request {
+            gridcraft_ui_egui::VaultRequest::Lock => {
+                gridcraft_engine::vault::lock();
+                // Leave no readable copy of a workbook on the clipboard.
+                ctx.copy_text(String::new());
+                self.gate = Some(unlock::Gate::locked());
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title("Vellarium Sheets".into()));
+            }
+            gridcraft_ui_egui::VaultRequest::ChangePassphrase => self.gate = Some(unlock::Gate::change()),
+        }
+        ctx.request_repaint();
+    }
+
+    /// Locks after the idle time in File › Options with no input.
+    fn idle_lock(&mut self, ctx: &egui::Context) {
+        if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
+            self.last_activity = std::time::Instant::now();
+        }
+        let minutes = self.app.ui.auto_lock_minutes;
+        if minutes == 0 {
+            return;
+        }
+        let limit = std::time::Duration::from_secs(u64::from(minutes) * 60);
+        let idle = self.last_activity.elapsed();
+        if idle >= limit {
+            self.vault_screen(ctx, gridcraft_ui_egui::VaultRequest::Lock);
+        } else {
+            ctx.request_repaint_after(limit - idle);
+        }
+    }
 }
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // The vault screen is up: nothing of the app runs. Closing the window then is refused while a
+        // workbook has unsaved changes, since they couldn't be saved into the locked vault.
+        if let Some(gate) = &mut self.gate {
+            let dirty = self.app.session.documents().iter().any(|d| d.is_dirty());
+            if dirty && gate.mode != unlock::Mode::Change && ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                gate.say("Unlock to save your changes before closing.");
+            }
+            return;
+        }
+        if let Some(request) = self.app.vault_request.take() {
+            self.vault_screen(ctx, request);
+            return;
+        }
+        self.idle_lock(ctx);
+        if self.gate.is_some() {
+            return;
+        }
         #[cfg(target_os = "macos")]
         {
             if self.menu.is_none() && std::env::var_os("GRIDCRAFT_NO_NATIVE_MENU").is_none() {
@@ -93,6 +152,34 @@ impl eframe::App for App {
         }
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        if let Some(gate) = &mut self.gate {
+            if !gate.show(ui) {
+                return;
+            }
+            let gate = self.gate.take();
+            let ctx = ui.ctx().clone();
+            match gate.as_ref().map(|g| (g.mode, g.finished)) {
+                Some((unlock::Mode::Change, Some(true))) => {
+                    self.app.message = Some(("Vellarium Sheets".into(), "Your passphrase is changed. Your files open with the new one.".into()));
+                }
+                Some((unlock::Mode::Change, _)) => {}
+                _ => {
+                    // Unlocked: new workbooks are saved sealed, and the files named at start open now.
+                    gridcraft_engine::vault::seal_new_documents(true);
+                    for f in gate.map(|g| g.files).unwrap_or_default() {
+                        self.app.open_path(&f);
+                    }
+                }
+            }
+            // Locking hid the workbook's name in the title bar; put it back (the windows only resend
+            // a title when it changes).
+            if let Some(title) = self.app.session.active_window().and_then(|w| self.app.session.window_title(w)) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+            }
+            self.last_activity = std::time::Instant::now();
+            ctx.request_repaint();
+            return;
+        }
         gridcraft_ui_egui::framework::before_ui(ui.ctx(), &*frame);
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
@@ -100,6 +187,8 @@ impl eframe::App for App {
     fn on_exit(&mut self) {
         print::finish_pending_jobs();
         save_prefs(&self.app);
+        // The key is wiped from memory as the app quits.
+        gridcraft_engine::vault::lock();
         // A ready update installs once the process has exited. The macOS exit below skips
         // dropping the app, so the helper is started here. A nightly has no updater at all.
         if gridcraft_ui_egui::channel::stable_services_allowed() {
@@ -221,8 +310,16 @@ fn services() -> Services {
             image::RgbaImage::from_raw(u32::try_from(image.width).ok()?, u32::try_from(image.height).ok()?, image.bytes.into_owned())
         })),
         pick_open: Some(Box::new(|| {
-            rfd::FileDialog::new()
-                .add_filter("Spreadsheets", &["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "slk", "json"])
+            let mut dialog = rfd::FileDialog::new();
+            // The vault folder first, once the vault is open.
+            if let Some(start) = gridcraft_engine::vault::default_folder() {
+                // A folder path ending in "/" makes zenity (the sandbox's chooser) start there.
+                let folder = format!("{}/", start.display());
+                dialog = dialog.set_directory(&start).set_file_name(folder);
+            }
+            dialog
+                .add_filter("Spreadsheets", &["vsheet", "xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "slk", "json"])
+                .add_filter("Vellarium sealed workbook", &["vsheet"])
                 .add_filter("Excel Workbook", &["xlsx", "xlsm"])
                 .add_filter("Excel 97-2003 Workbook (import)", &["xls"])
                 .add_filter("Excel Binary Workbook (data import)", &["xlsb"])
@@ -248,7 +345,8 @@ fn services() -> Services {
             let path = std::path::Path::new(suggested);
             let stem = path.file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book1").to_string();
             // The suggested name's type (an export asks for .pdf, .csv or .html) comes first.
-            const TYPES: [(&str, &str); 5] = [
+            const TYPES: [(&str, &str); 6] = [
+                ("Vellarium sealed workbook (.vsheet)", gridcraft_engine::vault::EXT),
                 ("Excel Workbook (.xlsx)", "xlsx"),
                 ("CSV UTF-8 (.csv)", "csv"),
                 ("Web Page (.html)", "html"),
@@ -256,8 +354,24 @@ fn services() -> Services {
                 ("GridCraft Workbook (.json)", "json"),
             ];
             let ext = path.extension().and_then(std::ffi::OsStr::to_str).map(str::to_ascii_lowercase).filter(|e| TYPES.iter().any(|(_, x)| x == e));
-            let ext = ext.unwrap_or_else(|| "xlsx".to_string());
+            // A workbook (not an export) is saved sealed while the vault is open.
+            let ext = match ext.as_deref() {
+                None | Some("xlsx") => gridcraft_engine::vault::new_document_ext().to_string(),
+                Some(other) => other.to_string(),
+            };
             let mut dialog = rfd::FileDialog::new().set_file_name(format!("{stem}.{ext}"));
+            // Sealed workbooks start in the vault; readable copies (exports, .xlsx) start in Documents,
+            // never in the vault, which should hold only sealed files.
+            let start = if ext == gridcraft_engine::vault::EXT {
+                gridcraft_engine::vault::default_folder()
+            } else {
+                std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Documents")).filter(|d| d.is_dir())
+            };
+            if let Some(start) = start {
+                // As a full path in the name too: rfd's zenity chooser (the one in the sandbox, where
+                // there is no desktop portal) passes only the name and would start in the current folder.
+                dialog = dialog.set_directory(&start).set_file_name(start.join(format!("{stem}.{ext}")).to_string_lossy());
+            }
             for (label, x) in TYPES.iter().filter(|(_, x)| *x == ext).chain(TYPES.iter().filter(|(_, x)| *x != ext)) {
                 dialog = dialog.add_filter(*label, &[*x]);
             }
@@ -631,9 +745,8 @@ fn main() -> eframe::Result<()> {
     // Files named on the command line (a double-click on Windows and Linux) open as File › Open
     // opens them: a password-protected one asks for its password, and errors are shown, not
     // only logged. Each replaces the untouched blank Book1, as a file opened from Finder does.
-    for f in &files {
-        app.open_path(f);
-    }
+    // Vellarium: they wait behind the vault screen and open once it is unlocked (`App::ui`).
+    let gate = unlock::Gate::at_start(files.clone());
     // Linux/BSD: Excel's layout — no window-manager title bar above ours; our title bar carries the
     // window controls. `GRIDCRAFT_SYSTEM_TITLEBAR=1` keeps the system frame.
     app.window_controls = cfg!(not(any(target_os = "macos", target_os = "windows"))) && std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_none();
@@ -705,6 +818,8 @@ fn main() -> eframe::Result<()> {
                     apple_events: apple_events.connect(&cc.egui_ctx),
                     nightly: session_watch.clone(),
                     nightly_notice_shown,
+                    gate: Some(gate),
+                    last_activity: std::time::Instant::now(),
                 }))
             }),
         )

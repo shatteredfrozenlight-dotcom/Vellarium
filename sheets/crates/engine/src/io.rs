@@ -30,6 +30,8 @@ pub enum FileKind {
     Html,
     /// SYLK symbolic link text (import only).
     Sylk,
+    /// A Vellarium vault workbook (`.vsheet`): an `.xlsx` sealed with the vault's key.
+    Vault,
 }
 
 impl FileKind {
@@ -45,6 +47,7 @@ impl FileKind {
             ext if craft_gridcraft_format::is_extension(ext) => FileKind::Json,
             "html" | "htm" => FileKind::Html,
             "slk" => FileKind::Sylk,
+            crate::vault::EXT => FileKind::Vault,
             _ => return None,
         })
     }
@@ -81,6 +84,11 @@ pub fn open_bytes_with_password(name: &str, bytes: &[u8], password: Option<&str>
 /// the text it holds, with no number, date or boolean conversion (identifiers such as GTINs, SKUs
 /// and ZIP codes survive). It does not apply to other formats.
 pub fn open_bytes_with(name: &str, bytes: &[u8], password: Option<&str>, csv_as_text: bool) -> Result<(Workbook, Vec<String>)> {
+    // A vault workbook: decrypted in memory (the copy is wiped once read), then read as the .xlsx inside.
+    if FileKind::from_path(name) == Some(FileKind::Vault) {
+        let plain = crate::vault::unseal(bytes).map_err(EngineError::Other)?;
+        return open_bytes_with(&crate::vault::inner_name(name), &plain, None, false);
+    }
     if gridcraft_xlsx::sniff(bytes) != gridcraft_xlsx::Format::Encrypted {
         let (mut wb, warnings) = open_plain(name, bytes, csv_as_text)?;
         fit_imported_rows(&mut wb);
@@ -626,6 +634,11 @@ pub fn save_bytes_as(wb: &Workbook, path: &str, kind: FileKind) -> Result<Vec<u8
         FileKind::Tsv => wb.sheet(sheet).map(|sh| csv(wb, sh, None)).transpose().map(Option::unwrap_or_default),
         FileKind::Json => crate::macros::json_bytes(wb),
         FileKind::Html => to_html(wb, sheet).map(String::into_bytes),
+        // A vault workbook: the .xlsx, sealed in memory before anything is written.
+        FileKind::Vault => {
+            let plain = zeroize::Zeroizing::new(save_bytes_as(wb, &crate::vault::inner_name(path), FileKind::Xlsx)?);
+            crate::vault::seal(&plain).map_err(EngineError::Other)
+        }
     }
 }
 

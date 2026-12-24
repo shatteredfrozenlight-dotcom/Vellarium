@@ -271,6 +271,18 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                         out.page = Some(page);
                     }
                 }
+                // Vellarium's vault: the desktop app shows the vault screen for these (`VaultRequest`).
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    if nav_item(ui, Icon::Pen, lang.tr("Passphrase"), false, nav_text, nav_sel).clicked() {
+                        app.vault_request = Some(crate::VaultRequest::ChangePassphrase);
+                        out.close = true;
+                    }
+                    if nav_item(ui, Icon::Theme, lang.tr("Lock Vellarium"), false, nav_text, nav_sel).clicked() {
+                        app.vault_request = Some(crate::VaultRequest::Lock);
+                        out.close = true;
+                    }
+                }
             });
         });
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.ribbon)).show(ui, |ui| {

@@ -38,6 +38,7 @@ impl SheetApp {
             dialog: None,
             backstage: None,
             message: None,
+            vault_request: None,
             toast: None,
             notice: None,
             services,

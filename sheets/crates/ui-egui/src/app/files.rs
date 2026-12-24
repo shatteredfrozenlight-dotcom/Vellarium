@@ -19,7 +19,8 @@ impl SheetApp {
     /// password dialog and the control channel.
     pub fn after_open(&mut self, path: Option<&str>, r: &Json) {
         self.backstage = None;
-        if let Some(path) = path {
+        // A vault workbook stays off the list: its name would sit in the settings in plain text.
+        if let Some(path) = path.filter(|p| !gridcraft_engine::vault::is_vault_document(p)) {
             self.ui.recent.retain(|p| p != path);
             self.ui.recent.insert(0, path.to_string());
             self.ui.recent.truncate(20);
@@ -129,7 +130,10 @@ impl SheetApp {
     /// `logic` so a hidden or logic-only frame still saves; the monotonic timestamp check keeps a
     /// forced hidden UI pass from saving the same change twice.
     pub(super) fn autosave(&mut self, ctx: &egui::Context) {
-        let dirty_xlsx = self.session.active().is_some_and(|d| d.is_dirty() && d.path.as_deref().is_some_and(|p| p.ends_with(".xlsx")));
+        // A vault workbook (.vsheet) is an .xlsx inside its seal, so AutoSave reseals it the same way.
+        let dirty_xlsx = self.session.active().is_some_and(|d| {
+            d.is_dirty() && d.path.as_deref().is_some_and(|p| p.ends_with(".xlsx") || gridcraft_engine::vault::is_vault_document(p))
+        });
         // A workbook saved since an agent changed it is the person's again.
         #[cfg(not(target_arch = "wasm32"))]
         {
