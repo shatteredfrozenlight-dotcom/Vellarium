@@ -1,0 +1,76 @@
+# Builds a Vellarium release archive when a version tag (v1.2.3) is pushed, and attaches it, with its
+# SHA-256 checksum, to a GitHub release of that tag. Nothing else in the repository triggers it.
+#
+# Built on Ubuntu 22.04 so the program runs on that and anything newer (Linux Mint 21 and later).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libwayland-dev libx11-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libgtk-3-dev libfontconfig1-dev libfreetype-dev bubblewrap
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Language data (spelling, hyphenation, translations)
+        run: |
+          git clone --filter=blob:none https://github.com/storytold/craft-i18n "$RUNNER_TEMP/craft-i18n"
+          git -C "$RUNNER_TEMP/craft-i18n" checkout "$(tr -d '[:space:]' < craft-i18n.rev)"
+
+      - name: Build
+        env:
+          CRAFT_I18N_DIR: ${{ runner.temp }}/craft-i18n
+          CRAFT_I18N_REQUIRED: "1"
+        run: cargo build --release --locked -p wordcraft -p vellarium-seccomp
+
+      - name: Test the vault, the filter and the sandbox
+        env:
+          CRAFT_I18N_DIR: ${{ runner.temp }}/craft-i18n
+        run: |
+          cargo test --release --locked -p vellarium-crypt -p vellarium-seccomp
+          cargo test --release --locked -p wordcraft-engine --lib vault::
+          sh sandbox/vellarium-sandbox --check && echo "sandbox starts" || echo "sandbox can't start on this runner (user namespaces)"
+
+      - name: Package
+        id: pkg
+        run: |
+          name="vellarium-${GITHUB_REF_NAME#v}-linux-x86_64"
+          root="$RUNNER_TEMP/$name"
+          mkdir -p "$root/bin" "$root/assets/app-icon"
+          install -m 0755 target/release/wordcraft "$root/bin/vellarium"
+          install -m 0755 target/release/vellarium-seccomp "$root/bin/vellarium-seccomp"
+          cp -r sandbox "$root/"
+          cp assets/app-icon/vellarium.svg assets/app-icon/vellarium-256.png "$root/assets/app-icon/"
+          cp install.sh README.md SECURITY.md PRIVACY.md NOTICE ATTRIBUTION.md LICENSE-MIT LICENSE-APACHE "$root/"
+          cp "$RUNNER_TEMP/craft-i18n/ATTRIBUTION.md" "$root/ATTRIBUTION-craft-i18n.md"
+          tar -C "$RUNNER_TEMP" -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${{ steps.pkg.outputs.name }}"
+          notes="Download $name.tar.gz, then: tar xf $name.tar.gz && cd $name && sh install.sh
+          Check the download first: sha256sum -c $name.tar.gz.sha256"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Vellarium ${GITHUB_REF_NAME#v}" --notes "$notes"
+          gh release upload "$GITHUB_REF_NAME" "$name.tar.gz" "$name.tar.gz.sha256" --clobber

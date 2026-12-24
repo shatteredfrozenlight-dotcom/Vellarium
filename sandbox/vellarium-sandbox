@@ -33,7 +33,7 @@ set -eu
 BIN="${VELLARIUM_BIN:-}"
 if [ -z "$BIN" ]; then
   HERE=$(dirname "$(readlink -f "$0")")
-  for c in /opt/vellarium/bin/vellarium "$HERE/../target/release/wordcraft"; do
+  for c in "$HERE/../bin/vellarium" /opt/vellarium/bin/vellarium "$HERE/../target/release/wordcraft"; do
     [ -x "$c" ] && { BIN=$(readlink -f "$c"); break; }
   done
 fi

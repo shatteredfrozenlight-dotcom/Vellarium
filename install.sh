@@ -1,7 +1,7 @@
 #!/bin/sh
-# Vellarium: build from this folder and install for the current user (Linux).
+# Vellarium: install for the current user (Linux), from a release archive or by building this folder.
 #
-#   sh install.sh              build, add the menu entry and the `vellarium` command
+#   sh install.sh              (build,) add the menu entry and the `vellarium` command
 #   sh install.sh --with-deps  first install the build libraries with apt (asks for your password)
 #
 # Nothing is installed system-wide except the optional build libraries and fonts, which come from
@@ -21,6 +21,10 @@ for a in "$@"; do
   esac
 done
 
+# A release archive carries the program already built (bin/vellarium); a source folder builds it.
+if [ -x "$DIR/bin/vellarium" ]; then PREBUILT=1; PROGRAM="$DIR/bin/vellarium"; else PREBUILT=0; PROGRAM="$DIR/target/release/wordcraft"; fi
+
+if [ "$PREBUILT" = 0 ]; then
 # Rust: the version this code is tested with (rust-toolchain / MSRV 1.95 or newer).
 command -v cargo >/dev/null 2>&1 || { [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"; }
 if ! command -v cargo >/dev/null 2>&1; then
@@ -48,6 +52,24 @@ if [ -n "$MISSING" ]; then
   fi
 fi
 
+# Spelling dictionaries, hyphenation and interface translations: craft-i18n at the version this code is
+# tested with (craft-i18n.rev), built into the program. Vellarium never downloads them later.
+I18N="$DIR/target/craft-i18n"
+I18N_REV=$(tr -d '[:space:]' < "$DIR/craft-i18n.rev")
+if command -v git >/dev/null 2>&1; then
+  say "Fetching spelling dictionaries and translations (craft-i18n ${I18N_REV%"${I18N_REV#???????}"})"
+  if [ ! -d "$I18N/.git" ]; then
+    rm -rf "$I18N"; git clone -q --filter=blob:none https://github.com/storytold/craft-i18n "$I18N" || true
+  fi
+  if [ -d "$I18N/.git" ] && { git -C "$I18N" checkout -q "$I18N_REV" 2>/dev/null || { git -C "$I18N" fetch -q origin && git -C "$I18N" checkout -q "$I18N_REV"; }; }; then
+    export CRAFT_I18N_DIR="$I18N"
+  else
+    echo "    Couldn't fetch them; building with the basic English word list and no translations."
+  fi
+else
+  echo "    git isn't installed: building with the basic English word list and no translations."
+fi
+
 # Build. Some C++ parts need about 1.8 GB of memory per parallel job, so the job count follows
 # the free memory, and a build that runs out tries again one job at a time.
 set +e
@@ -71,6 +93,7 @@ if [ "$ST" != 0 ]; then
   exit 1
 fi
 set -e
+fi
 
 # Before the rename this app was called Vellum: move its vault across (nothing is re-encrypted;
 # old .vellum documents still open) and take away the old menu entry and command.
@@ -121,7 +144,7 @@ mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/shar
 if [ "$SANDBOXED" = 1 ]; then
   ln -sf "$LAUNCH" "$HOME/.local/bin/vellarium"
 else
-  ln -sf "$DIR/target/release/wordcraft" "$HOME/.local/bin/vellarium"
+  ln -sf "$PROGRAM" "$HOME/.local/bin/vellarium"
 fi
 cp -f "$DIR/assets/app-icon/vellarium.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/vellarium.svg"
 cat > "$HOME/.local/share/applications/vellarium.desktop" <<DESKTOP
@@ -161,9 +184,9 @@ echo
 if [ "$SANDBOXED" = 1 ]; then
   CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
   echo "Done. Vellarium is in your applications menu (Office), or run:  vellarium"
-  echo "It runs in a sandbox with no network. Besides its vault it can see only the folders listed in"
-  echo "(the list is made the first time Vellarium starts):"
-  echo "  $CONF/vellarium/folders   (to begin with: ~/Documents read-write, ~/Downloads read-only)"
+  echo "It runs in a sandbox with no network. Besides its vault it sees only the folders you list in"
+  echo "  $CONF/vellarium/folders"
+  echo "That list is made the first time Vellarium starts: ~/Documents (read-write) and ~/Downloads (read-only)."
 else
   echo "Done, but WITHOUT the sandbox: $WHY."
   echo "Vellarium still has no network code and still encrypts your vault; fix the above and run"

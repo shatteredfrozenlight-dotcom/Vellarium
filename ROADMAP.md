@@ -11,8 +11,10 @@ Next, roughly in order:
 2. **Plaintext leaks.** Done: checked logs, settings, temporary files, recovery copies and printing;
    clipboard cleared on lock; vault documents get plain names; "Open with" for embedded files is off.
 3. **Unlocking.** Optional security key (FIDO2) unlock.
-4. **Spell check** languages bundled, since Vellarium can't download them.
-5. **Packaging.** A prebuilt release, so you don't need to build from source.
+4. **Spell check.** Done: the installer builds in craft-i18n's dictionaries, hyphenation and
+   translations. More languages need dictionaries with licences that allow bundling.
+5. **Packaging.** The release workflow builds an archive for each version tag; the first release is
+   next.
 6. **Independent review** of the encryption and its use.
 
 WordCraft's own roadmap is kept in [docs/wordcraft-roadmap.md](docs/wordcraft-roadmap.md) for reference.

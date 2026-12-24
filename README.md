@@ -57,6 +57,14 @@ in the app can't reach much:
 - Crash-recovery copies are sealed too, and vault documents are kept off the recent-files list.
 - There is no reset. If you forget the passphrase, nobody can open your documents, including you.
 
+**Spelling and languages**
+
+`install.sh` builds in the spelling dictionaries (English: US, UK, Canada, Australia), hyphenation
+(English, German, Polish, Portuguese, Italian) and the interface translations from
+[craft-i18n](https://github.com/storytold/craft-i18n), at the version in `craft-i18n.rev`. They're part
+of the program, so nothing is ever downloaded later. Other languages' spelling dictionaries are
+copyleft-licensed and aren't included.
+
 **Sharing**
 
 Export to `.docx`, `.odt`, `.rtf`, PDF, HTML, Markdown, plain text or LaTeX whenever you want a copy
@@ -72,9 +80,22 @@ and a text-contrast check that keeps every theme readable.
 |---|---|
 | ![Unlock screen](docs/screenshots/unlock.png) | ![File menu with Lock Vellarium](docs/screenshots/file-menu.png) |
 
+## Install from a release
+
+Each release on the [Releases page](https://github.com/shatteredfrozenlight-dotcom/Vellarium/releases)
+has a ready-built archive for 64-bit PCs (Ubuntu 22.04 / Linux Mint 21 or newer):
+
+```sh
+sha256sum -c vellarium-*-linux-x86_64.tar.gz.sha256     # check the download
+tar xf vellarium-*-linux-x86_64.tar.gz && cd vellarium-*-linux-x86_64
+sh install.sh
+```
+
+The installer sets up the sandbox, the menu entry and the `vellarium` command, and offers the fonts.
+
 ## Install (build from source)
 
-Vellarium is built from source for now. Tested on Linux Mint 22 / Ubuntu 24.04.
+Tested on Linux Mint 22 / Ubuntu 24.04.
 
 1. Install Rust 1.95 or newer from [rustup.rs](https://rustup.rs).
 2. Clone and run the installer:
@@ -118,6 +139,10 @@ cargo test -p wordcraft-engine            # document engine, vault and export te
 cargo test -p wordcraft-ui-egui --lib     # interface tests
 cargo deny check bans sources licenses    # no network crates, allowed licenses only
 ```
+
+The install script builds with the language data (`CRAFT_I18N_DIR`). Running the interface tests with
+it also needs the fonts those tests draw with: a checkout of
+[craft-fonts](https://github.com/storytold/craft-fonts) in `CRAFT_FONTS_DIR`.
 
 `vendor/` holds two framework crates patched for Vellarium: the font store without its HTTP client, and the
 dock panes on the glass surface. `crates/vellarium-crypt` is the vault's encryption.

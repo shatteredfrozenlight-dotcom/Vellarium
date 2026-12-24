@@ -11,6 +11,12 @@ vendor/craft-font-store and vendor/craft-ui-patterns are modified copies of crat
 (https://github.com/storytold/craft-libs, commit 823197fcff9ec689f6e09abca9d6976f64f06f84),
 Copyright (c) 2026 ArtCraft Team and contributors, MIT OR Apache-2.0.
 
+When built by install.sh, the program also contains the language data and interface translations of
+craft-i18n (https://github.com/storytold/craft-i18n, at the commit in craft-i18n.rev): its own files
+under MIT OR Apache-2.0, and third-party dictionaries and hyphenation patterns under permissive
+licences (SCOWL's notice, BSD-3-Clause, MIT, public domain), listed with their notices in
+craft-i18n's ATTRIBUTION.md. The SCOWL notice is shown in the About window.
+
 The notice of the original work follows.
 
 ------------------------------------------------------------------------------------------------
