@@ -61,8 +61,8 @@ jobs:
           cp assets/app-icon/vellarium.svg assets/app-icon/vellarium-256.png "$root/assets/app-icon/"
           cp install.sh README.md SECURITY.md PRIVACY.md NOTICE ATTRIBUTION.md LICENSE-MIT LICENSE-APACHE "$root/"
           cp "$RUNNER_TEMP/craft-i18n/ATTRIBUTION.md" "$root/ATTRIBUTION-craft-i18n.md"
-          tar -C "$RUNNER_TEMP" -czf "$name.tar.gz" "$name"
-          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          tar -C "$RUNNER_TEMP" -cJf "$name.tar.xz" "$name"
+          sha256sum "$name.tar.xz" > "$name.tar.xz.sha256"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Release
@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           name="${{ steps.pkg.outputs.name }}"
-          notes="Download $name.tar.gz, then: tar xf $name.tar.gz && cd $name && sh install.sh
-          Check the download first: sha256sum -c $name.tar.gz.sha256"
+          notes="Download $name.tar.xz, then: tar xf $name.tar.xz && cd $name && sh install.sh
+          Check the download first: sha256sum -c $name.tar.xz.sha256"
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Vellarium ${GITHUB_REF_NAME#v}" --notes "$notes"
-          gh release upload "$GITHUB_REF_NAME" "$name.tar.gz" "$name.tar.gz.sha256" --clobber
+          gh release upload "$GITHUB_REF_NAME" "$name.tar.xz" "$name.tar.xz.sha256" --clobber

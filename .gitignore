@@ -15,3 +15,6 @@ plan/
 /.nightly-input
 /craft-i18n
 __pycache__/
+
+# Programs install.sh builds
+/bin/

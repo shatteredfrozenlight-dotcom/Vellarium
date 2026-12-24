@@ -22,7 +22,9 @@ for a in "$@"; do
 done
 
 # A release archive carries the program already built (bin/vellarium); a source folder builds it.
-if [ -x "$DIR/bin/vellarium" ]; then PREBUILT=1; PROGRAM="$DIR/bin/vellarium"; else PREBUILT=0; PROGRAM="$DIR/target/release/wordcraft"; fi
+# (A source folder has Cargo.toml and always builds, so `git pull` then `sh install.sh` updates.)
+PROGRAM="$DIR/bin/vellarium"
+if [ -x "$PROGRAM" ] && [ ! -f "$DIR/Cargo.toml" ]; then PREBUILT=1; else PREBUILT=0; fi
 
 if [ "$PREBUILT" = 0 ]; then
 # Rust: the version this code is tested with (rust-toolchain / MSRV 1.95 or newer).
@@ -93,6 +95,22 @@ if [ "$ST" != 0 ]; then
   exit 1
 fi
 set -e
+
+# Keep just the two finished programs (in bin/, like a release archive). The build folder holds
+# several gigabytes of intermediate files that only make the next build faster.
+mkdir -p "$DIR/bin"
+install -m 0755 "$DIR/target/release/wordcraft" "$DIR/bin/vellarium"
+install -m 0755 "$DIR/target/release/vellarium-seccomp" "$DIR/bin/vellarium-seccomp"
+BUILD_SIZE=$(du -sh "$DIR/target" 2>/dev/null | cut -f1)
+ANS="${VELLARIUM_KEEP_BUILD:+n}"
+if [ -z "$ANS" ] && [ -t 0 ]; then
+  printf "\nDelete the build folder (%s of intermediate files; the next update rebuilds from scratch)? [Y/n] " "$BUILD_SIZE"
+  read -r ANS || ANS=y
+fi
+case "${ANS:-y}" in
+  n*|N*) echo "    Kept $DIR/target." ;;
+  *) rm -rf -- "${DIR:?}/target"; echo "    Deleted the build folder ($BUILD_SIZE freed)." ;;
+esac
 fi
 
 # Before the rename this app was called Vellum: move its vault across (nothing is re-encrypted;

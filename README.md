@@ -86,8 +86,8 @@ Each release on the [Releases page](https://github.com/shatteredfrozenlight-dotc
 has a ready-built archive for 64-bit PCs (Ubuntu 22.04 / Linux Mint 21 or newer):
 
 ```sh
-sha256sum -c vellarium-*-linux-x86_64.tar.gz.sha256     # check the download
-tar xf vellarium-*-linux-x86_64.tar.gz && cd vellarium-*-linux-x86_64
+sha256sum -c vellarium-*-linux-x86_64.tar.xz.sha256     # check the download
+tar xf vellarium-*-linux-x86_64.tar.xz && cd vellarium-*-linux-x86_64
 sh install.sh
 ```
 
@@ -113,6 +113,11 @@ Tested on Linux Mint 22 / Ubuntu 24.04.
 
 The first build takes a while. Some C++ parts need about 1.8 GB of memory per job; the installer picks the
 job count from your free memory and retries one job at a time if it runs out.
+
+**Disk space:** the build needs about 4 GB while it runs. Afterwards the installer keeps just the program
+(about 200 MB) in `bin/` and offers to delete the build folder. Rust also keeps about 2 GB of downloaded
+library sources in `~/.cargo`, shared with any other Rust project; if you don't build other Rust programs,
+`rm -rf ~/.cargo/registry/cache ~/.cargo/git/db` frees most of it (the next build downloads them again).
 
 ## What Vellarium protects against
 
