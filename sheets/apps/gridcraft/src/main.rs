@@ -508,14 +508,8 @@ fn nightly_control_refused(nightly: bool, args: &[String]) -> bool {
 }
 
 fn main() -> eframe::Result<()> {
-    // A confined launcher run (`gridcraft_sandbox::launch_command`, which a Python cell starts from
-    // this same executable) comes before everything else: it opens no window, writes no log, and
-    // becomes the program it confines. It must stay ahead of the launch profile, or a nightly build
-    // would refuse its own sandbox helper.
-    let raw: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    if let Some(code) = gridcraft_sandbox::handle_args(&raw) {
-        std::process::exit(code);
-    }
+    // GridCraft's confined launcher for helper programs (future Python cells) isn't part of Vellarium
+    // Sheets: this build never runs code from a workbook, and the app starts no other program.
     // Then the Launcher protocol and the version query (see `prepare_launch`).
     let Some(arguments) = prepare_launch() else { return Ok(()) };
     // A nightly profile owns its control tokens as well, so even a nightly build that is asked

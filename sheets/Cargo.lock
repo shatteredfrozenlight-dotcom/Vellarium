@@ -2838,7 +2838,6 @@ dependencies = [
  "egui",
  "fmv-macos-events",
  "gridcraft-engine",
- "gridcraft-sandbox",
  "gridcraft-ui-egui",
  "image",
  "log",
