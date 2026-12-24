@@ -1,7 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
-default-members = ["crates/*", "apps/gridcraft", "apps/gridcraft-cli", "xtask"]
+# Vellarium Sheets builds the desktop app only: no command-line agent server (MCP), no web version.
+exclude = ["crates/mcp", "apps/gridcraft-cli", "apps/gridcraft-web"]
+default-members = ["crates/*", "apps/gridcraft", "xtask"]
 
 [workspace.package]
 version = "0.20.0"
@@ -27,11 +29,9 @@ gridcraft-ui-egui = { path = "crates/ui-egui" }
 gridcraft-mcp = { path = "crates/mcp" }
 gridcraft-pdf = { path = "crates/pdf" }
 gridcraft-math = { path = "crates/math" }
-# Every craft-libs crate (craft-update, craft-window and the file-format crates here, craft-ui in
+# Every craft-libs crate (craft-window and the file-format crates here, craft-ui in
 # ui-egui, craft-print in the app, craft-web-api and craft-web-host in the web app) comes from one
 # craft-libs revision.
-# craft-update: app-specific pretend versions apply to startup and manual checks.
-craft-update = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.1.0", features = ["ui"] }
 # PDF RunLength encoding; this revision also fixes the vendored JBIG2 dependency for Git consumers.
 craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0", default-features = false }
 craft-stream-codecs = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
@@ -107,7 +107,7 @@ skrifa = { version = "0.44", default-features = false, features = ["std"] }
 # Real font bytes for tests (Ubuntu Light, compiled into epaint).
 epaint_default_fonts = "0.37"
 # One native window per workbook: the window list, Window menu titles and the immediate-viewport
-# driver. Same craft-libs revision as craft-update above.
+# driver. Same craft-libs revision as the crates above.
 craft-window = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", default-features = false, features = ["ui"] }
 # The UI runtime GridCraft's egui UI is hosted by (`crates/ui-egui/src/framework.rs`): who the app is
 # to the framework's dialogs, the runtime's key bindings, the theme mode, window placement and the

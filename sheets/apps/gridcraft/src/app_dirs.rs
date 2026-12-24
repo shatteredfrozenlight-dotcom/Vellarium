@@ -2,17 +2,26 @@
 //! default can never disagree.
 //!
 //! Everything the desktop writes about the user lives under [`config_dir`]: `ui.json`,
-//! `prefs.json` and `logs/` (see `logging`). The control channel's token folder is resolved by
-//! `gridcraft_mcp` from the same root at start-up. Nothing else in the app persists user state.
+//! `prefs.json` and `logs/` (see `logging`). Nothing else in the app persists user state.
 //! A nightly takes its root from the Launcher's validated profile and nothing else, so stable has
 //! no environment override of its own: the platform's published folder is the whole story.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+/// `%APPDATA%\\GridCraft`, `~/Library/Application Support/GridCraft`, else `$XDG_CONFIG_HOME/gridcraft`
+/// (`~/.config/gridcraft`). The same folder GridCraft uses (its `gridcraft_mcp::agents::settings_dir_for`),
+/// copied here so the app needs nothing from the agent crates.
 fn default_config_dir(platform: &str, env: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    // Shared with `gridcraft-cli mcp`, which finds the open window's agent connection there.
-    gridcraft_mcp::agents::settings_dir_for(platform, env)
+    match platform {
+        "macos" => env("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/GridCraft")),
+        "windows" => env("APPDATA").map(|a| PathBuf::from(a).join("GridCraft")),
+        _ => env("XDG_CONFIG_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| env("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .map(|c| c.join("gridcraft")),
+    }
 }
 
 /// The folder the settings and the log files live in.

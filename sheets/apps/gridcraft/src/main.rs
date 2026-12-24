@@ -1,5 +1,8 @@
 //! GridCraft desktop app.
 //!
+//! Vellarium Sheets refuses `--control` and its related options: it has no control server and never
+//! opens a network port. GridCraft's notes on them follow for reference.
+//!
 //! Usage: `gridcraft [--control <port> [--control-token <token>] [--automation-read-root <dir>]
 //! [--automation-write-root <dir>]] [--sample <name>] [--region <tag>] [files…]`
 //!
@@ -31,7 +34,6 @@ mod logging;
 #[cfg(target_os = "macos")]
 mod native_menu;
 mod nightly_session;
-mod opener;
 mod print;
 mod process_identity;
 mod profile_root;
@@ -124,60 +126,6 @@ impl eframe::App for App {
 /// (`app_dirs`). Every writer of user state goes through it.
 fn config_dir() -> Option<std::path::PathBuf> {
     app_dirs::config_dir()
-}
-
-/// Agents in the open window (`gridcraft_ui_egui::agents`): while the ArtCraft Launcher's switch
-/// names GridCraft, the window serves agents on loopback and publishes the connection in its
-/// settings folder, where `gridcraft-cli mcp` finds it. A connection file a crashed run left is
-/// removed first. `settings` false (`GRIDCRAFT_NO_PREFS`) reads and saves no agent settings.
-fn agents_for(ctx: &egui::Context, settings: bool) -> gridcraft_ui_egui::agents::Agents {
-    use gridcraft_mcp::agents::{LAUNCHER_APP_ID, read_settings, write_settings};
-    let dir = config_dir().filter(|_| settings);
-    if let Some(dir) = &dir {
-        craft_control::agents::remove_stale_connection(dir);
-    }
-    let switch = craft_control::agents::AgentSwitch::watch(LAUNCHER_APP_ID, {
-        let ctx = ctx.clone();
-        move || ctx.request_repaint()
-    });
-    let save_dir = dir.clone();
-    let save: gridcraft_ui_egui::agents::SaveFn = Box::new(move |s| match &save_dir {
-        Some(d) => write_settings(d, s).map_err(|e| format!("couldn't save the agent settings in {}: {e}", d.display())),
-        None => Err("this run keeps no settings (GRIDCRAFT_NO_PREFS)".into()),
-    });
-    let saved = dir.as_deref().map(read_settings).unwrap_or_default();
-    let version = format!("GridCraft {}", env!("GRIDCRAFT_BUILT_VERSION"));
-    gridcraft_ui_egui::agents::Agents::new(dir, version, switch, saved, save)
-}
-
-/// The `--control` server bound before the window opens.
-struct LaunchControl {
-    listener: std::net::TcpListener,
-    token: String,
-    /// The roots the launch named, if any (otherwise the agent folders apply).
-    folders: Option<craft_control::agents::AgentFolders>,
-}
-
-/// Binds `127.0.0.1:port` for `--control` with its token: the one given (64 hex characters),
-/// otherwise the one in `agent-control.token` in the settings folder (created when missing), which
-/// `gridcraft-cli send` reads.
-fn bind_control(port: u16, token: Option<&str>, args: &DesktopArgs) -> Result<LaunchControl, String> {
-    use craft_automation::security::server_token;
-    let token = match token.map(str::trim).filter(|t| !t.is_empty()) {
-        Some(t) => server_token(Some(t), None).map_err(|e| format!("the control token: {e}"))?,
-        None => {
-            let dir = config_dir().ok_or("no settings folder for the control token; set GRIDCRAFT_CONTROL_TOKEN (64 hex characters)")?;
-            server_token(None, Some(&dir.join(craft_control::agents::TOKEN_FILE))).map_err(|e| format!("the control token: {e}"))?
-        }
-    };
-    let folders = (args.read_root.is_some() || args.write_root.is_some()).then(|| {
-        let mut f = craft_control::agents::AgentFolders::default();
-        f.read = args.read_root.as_deref().map(std::path::PathBuf::from);
-        f.write = args.write_root.as_deref().map(std::path::PathBuf::from);
-        f
-    });
-    let listener = std::net::TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("couldn't listen on 127.0.0.1:{port}: {e}"))?;
-    Ok(LaunchControl { listener, token, folders })
 }
 
 /// Runs without preferences (`GRIDCRAFT_NO_PREFS`, agents' test runs) neither read nor write
@@ -315,31 +263,22 @@ fn services() -> Services {
             }
             dialog.save_file().and_then(|p| p.to_str().map(str::to_string))
         })),
-        open_url: Some(Box::new(|url: &str| open_with_system(url))),
+        // Links are copied, never opened: Vellarium Sheets starts no browser or other app.
+        open_url: Some(Box::new(copy_link)),
         printers: Some(print::discover()),
         print_native: Some(print::submit()),
         ..Default::default()
     }
 }
 
-/// Opens a URL or file with the system's default application.
-fn open_with_system(target: &str) {
-    // Last line of defence behind `link.open` and the click prompt: the system only ever gets
-    // http, https and mailto addresses.
-    let gridcraft_engine::links::LinkKind::External(target) = gridcraft_engine::links::classify(target) else {
-        log::warn!("refused to open {target:?}: only http, https and mailto links are opened");
-        return;
-    };
-    // By absolute path where the platform has one (#2176): a bare `explorer` would be looked up
-    // in the application's directory first.
-    let env = |key: &str| std::env::var(key).ok();
-    let (system_root, windir) = (env("SystemRoot"), env("windir"));
-    let Some((program, arg)) = opener::opener_command(opener::Os::current(), &target, system_root.as_deref(), windir.as_deref()) else {
-        log::warn!("refused to open {target:?}: it could be read as an option");
-        return;
-    };
-    if let Err(e) = std::process::Command::new(&program).arg(&arg).spawn() {
-        log::warn!("{} {arg}: {e}", program.display());
+/// The window's context, for copying links (set once the window exists).
+static LINK_CTX: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
+
+/// A link the user followed: put it on the clipboard, so they decide where it goes.
+fn copy_link(url: &str) {
+    match LINK_CTX.get() {
+        Some(ctx) => ctx.copy_text(url.to_owned()),
+        None => log::warn!("couldn't copy the link {url:?}: no window yet"),
     }
 }
 
@@ -614,45 +553,23 @@ fn main() -> eframe::Result<()> {
     }));
     let args: Vec<String> = arguments.iter().map(|a| a.to_string_lossy().into_owned()).collect();
     let nightly = gridcraft_ui_egui::channel::current() == gridcraft_ui_egui::channel::Channel::NightlyV1;
-    // The restart helper a self-update spawns: it finishes the swap and relaunches, then exits.
-    // A nightly has no updater, so it never runs this and never inherits a stable swap.
-    if !nightly
-        && let Some(done) = craft_update::self_update::finish(&gridcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
-    {
-        if let Err(e) = done {
-            eprintln!("GridCraft update helper failed: {e}");
-            std::process::exit(1);
-        }
-        return Ok(());
-    }
     // Before `--` only: everything after it is a file, even one named `--version`.
     if arguments.iter().take_while(|a| *a != "--").any(|a| a == "--version" || a == "-V") {
         println!("GridCraft {}", gridcraft_ui_egui::channel::version());
         return Ok(());
     }
-    // The control channel is a stable-only service: a nightly window owns no port, writes no
-    // token and never inherits the stable app's `GRIDCRAFT_CONTROL_PORT`/`GRIDCRAFT_CONTROL_TOKEN`.
-    if nightly_control_refused(nightly, &args) {
-        eprintln!("GridCraft Nightly: the control channel is not part of the nightly channel");
+    // Vellarium Sheets has no control channel: it never opens a network port, so the control options
+    // are refused (as GridCraft refuses them in its nightly), and GRIDCRAFT_CONTROL_* are never read.
+    if nightly_control_refused(true, &args) {
+        eprintln!("Vellarium Sheets: there is no control channel; Vellarium never opens a network port");
         std::process::exit(2);
     }
-    let control_port: Option<u16> = (!nightly).then(|| std::env::var("GRIDCRAFT_CONTROL_PORT").ok().and_then(|p| p.parse().ok())).flatten();
-    let control_token: Option<String> = (!nightly).then(|| std::env::var("GRIDCRAFT_CONTROL_TOKEN").ok()).flatten();
-    let parsed = desktop_args(&args, control_port, control_token);
-    let (control_port, control_token, sample, files) =
-        (parsed.control_port, parsed.control_token.clone(), parsed.sample.clone(), parsed.files.clone());
+    let parsed = desktop_args(&args, None, None);
+    let (sample, files) = (parsed.sample.clone(), parsed.files.clone());
     if let Some(problem) = &parsed.invalid {
         eprintln!("gridcraft: {problem}");
         std::process::exit(2);
     }
-    // `--control`: bound now, so a taken port or a bad token fails before a window opens.
-    let control = match control_port.map(|port| bind_control(port, control_token.as_deref(), &parsed)).transpose() {
-        Ok(control) => std::cell::Cell::new(control),
-        Err(e) => {
-            eprintln!("gridcraft: --control: {e}");
-            std::process::exit(2);
-        }
-    };
     // The log file lives in the settings folder, next to the preferences; opened after the
     // arguments, so `--version` leaves no file behind. Records logged until now are written to it
     // first. Runs without preferences (agents' test runs) log to standard error only, so they
@@ -781,15 +698,9 @@ fn main() -> eframe::Result<()> {
                     return Err("the app was already created".into());
                 };
                 gridcraft_ui_egui::framework::install(&cc.egui_ctx)?;
+                let _ = LINK_CTX.set(cc.egui_ctx.clone());
                 SheetApp::setup_context_for_language(&cc.egui_ctx, app.ui.dark, app.ui.language);
-                if let Some(control) = control.take() {
-                    let host = craft_ui::runtime::windows::WindowHost::of(&cc.egui_ctx);
-                    let (requests, server) = craft_automation::server::serve(control.listener, control.token, host)?;
-                    eprintln!("gridcraft: control server listening on {}", server.addr);
-                    app.agents = Some(agents_for(&cc.egui_ctx, prefs_enabled()).launched_with_control(server, requests, control.folders));
-                } else if !nightly && prefs_enabled() && config_dir().is_some() {
-                    app.agents = Some(agents_for(&cc.egui_ctx, true));
-                }
+                // No agent link and no control server: Vellarium Sheets is driven only by its user.
                 let windows = DocWindows::new(&mut app, window_builder.clone(), DocWindows::platform_quits_with_last_window());
                 Ok(Box::new(App {
                     app,

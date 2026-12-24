@@ -599,14 +599,22 @@ pub fn poll(app: &mut SheetApp, ctx: &egui::Context) {
     }
 }
 
-/// Runs the requests agents sent through the ArtCraft Launcher's switch (`crate::agents`): the same
-/// methods as the `--control` channel, with file commands confined to the agent folders. A
-/// screenshot is written only inside the write folder.
+#[cfg(not(target_arch = "wasm32"))]
+impl crate::SheetApp {
+    /// Runs one of the app's passes (`logic`, a window's `ui`): while scripted input is still being
+    /// applied (`SheetApp::agent_input`), confined to its folders, so a key or click it sent can't save
+    /// outside them. (Kept from GridCraft's agents module, which Vellarium Sheets doesn't have.)
+    pub fn with_agent_input<T>(&mut self, pass: impl FnOnce(&mut Self) -> T) -> T {
+        let roots = self.agent_input.clone();
+        gridcraft_engine::file_access::confine(roots.as_ref(), || pass(self))
+    }
+}
+
+/// Tidies up after scripted input once it has been applied. (In GridCraft this also ran the requests
+/// agents sent through the ArtCraft Launcher's link; Vellarium Sheets has no agent link.)
 #[cfg(not(target_arch = "wasm32"))]
 pub fn poll_agents(app: &mut SheetApp, ctx: &egui::Context) {
-    use gridcraft_engine::file_access;
-    let Some(agents) = app.agents.as_mut() else { return };
-    agents.sync(&craft_ui::runtime::windows::WindowHost::of(ctx));
+    // Vellarium Sheets has no agent link: only the bookkeeping for scripted input remains.
     // What the agent's queued input changed in the frames since the last look is the agent's too,
     // and so is a cell draft it left open: committed later by anyone, it is still the agent's edit.
     if let Some(roots) = app.agent_input.clone() {
@@ -633,45 +641,6 @@ pub fn poll_agents(app: &mut SheetApp, ctx: &egui::Context) {
         app.agent_input = None;
         app.agent_seen.clear();
         app.agent_seen_draft = None;
-    }
-    while let Some((req, roots)) = app.agents.as_mut().and_then(crate::agents::Agents::next_request) {
-        if req.method == crate::agents::FOLDERS_METHOD {
-            let _ = req.reply.send(json!({"ok": true, "result": crate::agents::folders_answer(&roots)}));
-            continue;
-        }
-        let queued = app.synthetic.len();
-        let before = workbooks(app);
-        let draft_before = app.editor.as_ref().map(|e| e.text.clone());
-        let outcome = file_access::confine(Some(&roots), || handle(app, ctx, &req.method, &req.params));
-        mark_agent_changes(app, &before, &roots);
-        // A cell draft this request opened or changed (`ui.edit.begin`, `ui.edit.text`) is the
-        // agent's, whoever commits it later. A draft the person opened stays theirs until an agent
-        // request really changes it; a refused one leaves it as it was.
-        let draft_after = app.editor.as_ref().map(|e| e.text.clone());
-        if app.agent_draft.is_none() && draft_after.is_some() && draft_after != draft_before {
-            app.agent_draft = Some((roots.clone(), before));
-        }
-        // Input an agent queued is applied in later passes, outside this call: those passes run
-        // with the agent folders too (`SheetApp::agent_input`), so a key or click the agent sends
-        // can't save outside them or change the agent settings.
-        if app.synthetic.len() > queued {
-            if app.agent_input.is_none() {
-                app.agent_seen_draft = app.editor.as_ref().map(|e| e.text.clone());
-            }
-            app.agent_input = Some(roots.clone());
-            app.agent_seen = workbooks(app);
-        }
-        match outcome {
-            Outcome::Done(v) => {
-                let _ = req.reply.send(v);
-            }
-            Outcome::Screenshot { path } => match path.as_deref().map(|p| roots.check(p, file_access::Access::Write)) {
-                Some(Err(e)) => {
-                    let _ = req.reply.send(json!({"ok": false, "error": e}));
-                }
-                _ => admit(app, ctx, path, req.reply, Some(roots.clone())),
-            },
-        }
     }
     if !app.synthetic.is_empty() {
         ctx.request_repaint();

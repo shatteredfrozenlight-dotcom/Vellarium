@@ -20,7 +20,7 @@ use craft_ui::runtime::env::{RootEnv, Scale};
 use craft_ui::runtime::focus::{EditSet, KeepKeys, KeyUse};
 use craft_ui::runtime::frame::{self, FrameInput, FrameOutput};
 use craft_ui::runtime::keys::{Intent, with_window_intents};
-use craft_ui::runtime::open::{self, OpenRequest};
+use craft_ui::runtime::open::OpenRequest;
 use craft_ui::shell::embed;
 use craft_window::system::WindowSystem;
 
@@ -116,15 +116,21 @@ impl SheetApp {
                 if !matches!(gridcraft_engine::links::classify(url.as_str()), gridcraft_engine::links::LinkKind::External(_)) {
                     return Err(format!("Only http, https and mailto links open, not {url:?}"));
                 }
+                // Vellarium Sheets copies links instead of opening them: the host's `open_url` copies,
+                // and without one the address is copied here. The framework's runner, which would open
+                // it, is never used.
                 match &self.services.open_url {
-                    Some(open_url) => {
-                        open_url(url.as_str());
-                        Ok(())
-                    }
-                    None => open::run(ctx, request),
+                    Some(open_url) => open_url(url.as_str()),
+                    None => ctx.copy_text(url.clone()),
                 }
+                Ok(())
             }
-            _ => open::run(ctx, request),
+            // Opening a file in another app or showing it in the file manager (or any request a later
+            // framework adds) would hand it outside the
+            // sandbox; files leave only through Save a Copy.
+            _ => {
+                Err("Vellarium Sheets doesn't hand files to other apps. Save a copy instead.".to_owned())
+            }
         }
     }
 
@@ -191,61 +197,33 @@ fn window_cancel(ctx: &egui::Context, take: bool) -> bool {
 mod tests {
     use std::{cell::RefCell, rc::Rc};
 
-    use craft_ui::dialog::StartupStage;
-    use craft_update::{release::Release, stack_dialogs::UpdatePromptDialog};
-    use egui_kittest::kittest::Queryable as _;
-
     use super::*;
 
-    /// The app's frame boundary: `before_input` runs the requests the passes made, as `raw_input_hook` does.
-    fn next_frame(harness: &mut egui_kittest::Harness<'_, SheetApp>) {
-        let ctx = harness.ctx.clone();
-        harness.state_mut().before_input(&ctx);
-    }
-
+    /// Vellarium Sheets never opens anything outside itself: a followed link goes to the host's `open_url`
+    /// (which copies it) or, without one, onto the clipboard; a file or folder request is refused.
     #[test]
-    fn startup_release_notes_open_through_the_host() {
-        const RELEASE_URL: &str = "https://github.com/storytold/gridcraft/releases/tag/v0.20.0";
-
+    fn links_are_copied_and_files_are_not_handed_to_other_apps() {
+        let url = "https://example.org/report";
         let opened = Rc::new(RefCell::new(Vec::new()));
         let sink = Rc::clone(&opened);
-        let services = crate::Services { open_url: Some(Box::new(move |url| sink.borrow_mut().push(url.to_owned()))), ..Default::default() };
-        let mut app = SheetApp::new(gridcraft_engine::Session::new(), services);
-        let release = Release { tag: "v0.20.0".into(), html_url: RELEASE_URL.into(), ..Default::default() };
-        app.framework_dialogs.enqueue(StartupStage::Update, UpdatePromptDialog::new(release, "0.19.1", false));
+        let services = crate::Services { open_url: Some(Box::new(move |u| sink.borrow_mut().push(u.to_owned()))), ..Default::default() };
+        let app = SheetApp::new(gridcraft_engine::Session::new(), services);
         let ctx = egui::Context::default();
         install_headless(&ctx);
-        app.before_input(&ctx);
-        let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 600.0)).with_context(ctx).build_ui_state(
-            |ui, app: &mut SheetApp| {
-                // An earlier widget may also have emitted this URL. It is not the prompt's request.
-                ui.ctx().open_url(egui::OpenUrl::new_tab(RELEASE_URL));
-                app.run_framework_dialogs(ui);
-            },
-            app,
-        );
-        harness.run_steps(4);
-        assert!(opened.borrow().is_empty());
+        let link = OpenRequest::url(url, true);
+        assert!(app.run_request(&ctx, &link, false).is_ok());
+        assert_eq!(opened.borrow().as_slice(), [url], "the host's open_url got the link");
 
-        harness.state_mut().synthetic_pending = true;
-        harness.get_by_label("What's New").click();
-        harness.run();
-        next_frame(&mut harness);
-        assert!(opened.borrow().is_empty(), "control-channel input cannot open a browser");
+        let bare = SheetApp::new(gridcraft_engine::Session::new(), crate::Services::default());
+        assert!(bare.run_request(&ctx, &link, false).is_ok());
+        let commands = ctx.output(|o| o.commands.clone());
+        let copied = commands.iter().any(|c| matches!(c, egui::OutputCommand::CopyText(t) if t == url));
+        assert!(copied, "without a host opener the link is copied");
+        assert!(!commands.iter().any(|c| matches!(c, egui::OutputCommand::OpenUrl(_))), "and never opened");
 
-        harness.state_mut().synthetic_pending = false;
-        harness.get_by_label("What's New").click();
-        harness.run();
-        next_frame(&mut harness);
-        assert_eq!(opened.borrow().as_slice(), [RELEASE_URL]);
-        assert!(harness.state().framework_dialogs.is_open::<UpdatePromptDialog>());
-
-        let remaining = harness
-            .output()
-            .platform_output
-            .commands
-            .iter()
-            .filter(|command| matches!(command, egui::OutputCommand::OpenUrl(open) if open.url == RELEASE_URL));
-        assert_eq!(remaining.count(), 1, "the command from the earlier widget is still pending");
+        for request in [OpenRequest::File("/tmp/a.xlsx".into()), OpenRequest::Reveal("/tmp".into())] {
+            assert!(app.run_request(&ctx, &request, false).is_err(), "{request:?} is refused");
+        }
+        assert!(app.run_request(&ctx, &link, true).is_err(), "control-channel input still can't open links");
     }
 }

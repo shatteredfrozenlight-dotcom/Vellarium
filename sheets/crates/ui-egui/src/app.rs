@@ -51,7 +51,6 @@ impl SheetApp {
             links_from_synthetic: false,
             control_rx: None,
             #[cfg(not(target_arch = "wasm32"))]
-            agents: None,
             #[cfg(not(target_arch = "wasm32"))]
             agent_input: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -108,7 +107,6 @@ impl SheetApp {
             native_windows: false,
             arrange_windows: None,
             #[cfg(not(target_arch = "wasm32"))]
-            updates_rt: Default::default(),
             framework_dialogs: Default::default(),
             framework_host: crate::framework::host(),
         }

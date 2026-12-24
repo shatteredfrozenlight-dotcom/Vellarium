@@ -615,33 +615,7 @@ impl SheetApp {
     /// launcher's switch. `{controlPort?, readRoot?, writeRoot?, whenAppClosed?}` changes and saves
     /// those settings first. Agents can't change them: their requests run confined to the agent
     /// folders, and widening those is the person's choice.
-    fn agents_option(&mut self, p: &Json) -> Result<Json, String> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = p;
-            Err("agents in the open window need the desktop app".into())
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            const KEYS: [&str; 4] = ["controlPort", "readRoot", "writeRoot", "whenAppClosed"];
-            let Some(agents) = self.agents.as_mut() else {
-                return Err("agents can't use this window: it has no settings folder, or it is a nightly".into());
-            };
-            if let Some(unknown) = p.as_object().and_then(|o| o.keys().find(|k| !KEYS.contains(&k.as_str()))) {
-                return Err(format!("unknown agent setting `{unknown}` ({})", KEYS.join(", ")));
-            }
-            if p.as_object().is_some_and(|o| !o.is_empty()) {
-                if gridcraft_engine::file_access::current().is_some() {
-                    return Err("agents can't change the agent settings: the person sets them in File › Options".into());
-                }
-                let mut next = serde_json::to_value(agents.settings()).map_err(|e| e.to_string())?;
-                if let (Some(next), Some(given)) = (next.as_object_mut(), p.as_object()) {
-                    next.extend(given.clone());
-                }
-                let next = serde_json::from_value(next).map_err(|e| format!("bad agent setting: {e}"))?;
-                agents.set(next)?;
-            }
-            Ok(json!({"settings": agents.settings(), "status": agents.status(), "allowed": agents.allowed(), "mcpFlag": agents.mcp_flag()}))
-        }
+    fn agents_option(&mut self, _p: &Json) -> Result<Json, String> {
+        Err("Vellarium Sheets has no agent link: AI agents can't use this window".into())
     }
 }

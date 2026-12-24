@@ -6,17 +6,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-/// GridCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png")),
-    accent: Some([0x1f, 0x9d, 0x55]),
-    ..craft_update::suite::GRIDCRAFT
-};
 
 #[cfg(not(target_arch = "wasm32"))]
-pub mod agents;
 pub mod backstage;
 mod border_preview;
 mod capture;
@@ -298,7 +289,6 @@ pub struct SheetApp {
     /// Agents in this window through the ArtCraft Launcher's switch; `None` without a settings
     /// folder, in a nightly and in tests.
     #[cfg(not(target_arch = "wasm32"))]
-    pub agents: Option<agents::Agents>,
     /// The agent folders while input an agent queued (`ui.key`, `ui.click`, …) is still being
     /// applied: the app's passes run confined to them until that input is gone
     /// (`control::poll_agents`).
@@ -412,7 +402,6 @@ pub struct SheetApp {
     pub arrange_windows: Option<(String, Vec<u64>)>,
     /// The update check, the startup prompt and a running self-update (desktop only).
     #[cfg(not(target_arch = "wasm32"))]
-    updates_rt: updates_ui::Runtime,
     /// The framework dialogs GridCraft keeps as values (the update dialogs), run once per frame
     /// after GridCraft's own UI in the root window's pass.
     pub framework_dialogs: craft_ui::dialog::DialogHost,
