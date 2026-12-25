@@ -18,6 +18,10 @@
 #   * No desktop message bus (D-Bus): the word processor's file dialog is its own and the
 #     spreadsheet's is zenity's, and both can only see the folders above. Screen readers and "Open
 #     with another app" are unavailable in the sandbox.
+#   * The microphone, for voice typing (Home › Voice › Dictate), only when
+#     ~/.config/vellarium/microphone says "on" (the installer asks): then the desktop's sound
+#     server socket (PipeWire, or PulseAudio's) is passed in. Without that file, nothing in the
+#     sandbox can record. The speech model is read-only inside.
 #   * The word processor and Vellarium Sheets share the sandbox: Blank spreadsheet (and Sheets' Blank
 #     document) starts the other one inside it, already unlocked, with the vault key passed down a
 #     pipe between the two.
@@ -184,6 +188,12 @@ done
 while IFS= read -r a; do set -- "$@" "$a"; done < "$EXTRA"
 [ -n "$SHEETS_BIN" ] && set -- "$@" --ro-bind "$SHEETS_BIN" /run/vellarium/vellarium-sheets
 [ -S /run/cups/cups.sock ] && set -- "$@" --ro-bind /run/cups/cups.sock /run/cups/cups.sock
+# Voice typing: the speech model read-only, and the microphone only if it's turned on.
+[ -d "$VAULT/models" ] && set -- "$@" --ro-bind "$VAULT/models" "$HOME/.local/share/vellarium/models"
+if [ "$(cat "$CONF/vellarium/microphone" 2>/dev/null | tr -d ' \n')" = on ]; then
+  [ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && set -- "$@" --ro-bind "$XDG_RUNTIME_DIR/pipewire-0" "$XDG_RUNTIME_DIR/pipewire-0"
+  [ -S "$XDG_RUNTIME_DIR/pulse/native" ] && set -- "$@" --ro-bind "$XDG_RUNTIME_DIR/pulse/native" "$XDG_RUNTIME_DIR/pulse/native"
+fi
 [ -S "$XDG_RUNTIME_DIR/speech-dispatcher/speechd.sock" ] && \
   set -- "$@" --ro-bind "$XDG_RUNTIME_DIR/speech-dispatcher" "$XDG_RUNTIME_DIR/speech-dispatcher"
 set -- "$@" --chdir "$HOME" "$START"

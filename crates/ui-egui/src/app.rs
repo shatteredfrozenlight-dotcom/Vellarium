@@ -125,6 +125,8 @@ impl WordApp {
             font_notice_seen: Vec::new(),
             font_notices: false,
             packs_rt: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            voice: Default::default(),
             control: None,
             pass_roots: None,
             capture_token: 0,

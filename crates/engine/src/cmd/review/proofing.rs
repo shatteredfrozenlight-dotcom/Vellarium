@@ -49,6 +49,57 @@ fn para_issues(s: &Session, story: StoryRef, path: &wordcraft_doc::Path) -> Vec<
         .collect()
 }
 
+/// Vellarium's tidy-up after dictation: in the selection, apply each grammar or spacing issue
+/// that has exactly one fix (the checker is sure of those: a repeated word, a or an, a missing
+/// capital, extra spaces), and count the spelling issues, which stay underlined for the writer
+/// to decide (a name the dictionary doesn't know is not a mistake). The selection afterwards
+/// covers the tidied text.
+pub(super) fn tidy(s: &mut Session, _v: &Value) -> CmdResult {
+    let (a, b) = s.sel.ordered();
+    if a == b {
+        return Err(CmdError::Params("select the text to tidy".into()));
+    }
+    if a.story != b.story {
+        return Err(CmdError::Params("the selection spans more than one story".into()));
+    }
+    let mut fixes: Vec<(Pos, Pos, String)> = Vec::new();
+    let mut to_check = 0usize;
+    for path in s.doc.para_paths_in(&a, &b) {
+        for (x, y, issue) in para_issues(s, a.story, &path) {
+            let inside = (path != a.path || x.off >= a.off) && (path != b.path || y.off <= b.off);
+            if !inside {
+                continue;
+            }
+            match issue.kind {
+                wordcraft_proof::IssueKind::Spelling => to_check += 1,
+                wordcraft_proof::IssueKind::Grammar if issue.suggestions.len() == 1 => {
+                    // Overlapping issues: keep the first; the second is checked again next time.
+                    if fixes.last().is_none_or(|(_, end, _)| end.path != x.path || end.off <= x.off) {
+                        fixes.push((x, y, issue.suggestions[0].clone()));
+                    }
+                }
+                wordcraft_proof::IssueKind::Grammar => {}
+            }
+        }
+    }
+    // Back to front, so each fix leaves the positions of the ones before it where they were.
+    let mut end = b.clone();
+    for (x, y, text) in fixes.iter().rev() {
+        if x.path == end.path && y.off <= end.off {
+            end.off = end.off - (y.off - x.off) + text.len();
+        }
+        s.sel = Selection { anchor: x.clone(), focus: y.clone() };
+        super::super::type_text(s, text)?;
+    }
+    s.sel = Selection { anchor: a, focus: end };
+    let mut out = super::sel_result(s)?;
+    if let Some(o) = out.as_object_mut() {
+        o.insert("fixed".into(), json!(fixes.len()));
+        o.insert("toCheck".into(), json!(to_check));
+    }
+    Ok(out)
+}
+
 /// The issue under a position.
 pub(super) fn issue_at(s: &Session, at: &Pos) -> Option<(Pos, Pos, wordcraft_proof::Issue)> {
     let issues = para_issues(s, at.story, &at.path);

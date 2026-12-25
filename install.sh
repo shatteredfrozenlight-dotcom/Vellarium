@@ -44,7 +44,7 @@ if [ -n "$MISSING" ]; then
     sudo apt-get update
     sudo apt-get install -y build-essential pkg-config \
       libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
-      libgtk-3-dev libfontconfig1-dev libfreetype-dev
+      libgtk-3-dev libfontconfig1-dev libfreetype-dev alsa-utils curl
   else
     echo "Missing build libraries:$MISSING"
     echo "Run:  sh install.sh --with-deps   (Debian, Ubuntu, Mint), or install them yourself:"
@@ -226,6 +226,45 @@ case "$ANS" in n*|N*) ;; *)
     install -m 0755 "$HOME/.local/share/applications/vellarium.desktop" "$DESK/vellarium.desktop"
     gio set -t string "$DESK/vellarium.desktop" metadata::trusted true >/dev/null 2>&1 || true
     say "Desktop icon: $DESK/vellarium.desktop"
+  fi ;;
+esac
+
+# Voice typing (Home › Voice › Dictate): OpenAI's Whisper base speech model, about 290 MB, once.
+# It runs on this computer; Vellarium never goes online. Each file is checked against the
+# SHA-256 fingerprint Vellarium pins before it's used. VELLARIUM_VOICE=n skips it.
+MODELS="$HOME/.local/share/vellarium/models/whisper-base"
+LIST="$DIR/crates/vellarium-voice/whisper-base.txt"; [ -f "$LIST" ] || LIST="$DIR/share/whisper-base.txt"
+ANS="${VELLARIUM_VOICE:-}"
+if [ -z "$ANS" ] && [ -t 0 ] && [ -f "$LIST" ]; then
+  echo
+  echo "Voice typing: speak and Vellarium types, tidies and formats. It needs a speech model (about 290 MB,"
+  echo "downloaded once from Hugging Face) and lets Vellarium use your microphone while Dictate is on."
+  printf "Set up voice typing? [Y/n] "; read -r ANS || ANS=n
+fi
+case "$ANS" in n*|N*) ;; *)
+  if [ -f "$LIST" ] && command -v curl >/dev/null 2>&1 && command -v sha256sum >/dev/null 2>&1; then
+    mkdir -p "$MODELS"; chmod 700 "$HOME/.local/share/vellarium" 2>/dev/null || true
+    VOICE_OK=1
+    while read -r name size sha url; do
+      case "$name" in ''|'#'*) continue ;; esac
+      if [ -f "$MODELS/$name" ] && [ "$(sha256sum "$MODELS/$name" | cut -d' ' -f1)" = "$sha" ]; then continue; fi
+      say "Downloading the speech model: $name"
+      if curl -fL --proto '=https' --tlsv1.2 --retry 3 -o "$MODELS/$name.part" "$url" \
+         && [ "$(sha256sum "$MODELS/$name.part" | cut -d' ' -f1)" = "$sha" ]; then
+        mv -f "$MODELS/$name.part" "$MODELS/$name"
+      else
+        rm -f "$MODELS/$name.part"; VOICE_OK=0
+        echo "    $name didn't download or didn't match its fingerprint; run the installer again to retry."
+      fi
+    done < "$LIST"
+    if [ "$VOICE_OK" = 1 ]; then
+      mkdir -p "$HOME/.config/vellarium"; echo on > "$HOME/.config/vellarium/microphone"
+      say "Voice typing is ready: Home › Dictate, or Alt then H then the Dictate key."
+      command -v arecord >/dev/null 2>&1 || command -v parec >/dev/null 2>&1 || command -v pw-record >/dev/null 2>&1 \
+        || echo "    No microphone recorder found: install one with  sudo apt install alsa-utils"
+    fi
+  else
+    echo "    Voice typing needs curl and sha256sum; skipped."
   fi ;;
 esac
 

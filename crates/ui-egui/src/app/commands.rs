@@ -886,6 +886,9 @@ impl WordApp {
                 json!({"pending": "contextMenu"})
             }
             "ui.paneDock" => return Some(panes::dock_command(self, p)),
+            // Vellarium: voice typing on or off (Home › Voice › Dictate).
+            #[cfg(not(target_arch = "wasm32"))]
+            "ui.dictate" => crate::voice::toggle(self),
             "ui.collapseRibbon" => {
                 self.ui.ribbon_collapsed = !self.ui.ribbon_collapsed;
                 json!({"collapsed": self.ui.ribbon_collapsed})

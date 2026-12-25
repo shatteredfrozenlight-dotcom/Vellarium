@@ -21,7 +21,7 @@ pub use changes::{
 use changes::{list_changes, nav_change, resolve_all_then, resolve_sel_then, tracking_options};
 pub use comments::{comment_list, comment_range_at_caret, discussion_root, resolve_comment_target};
 use comments::{comments_change, delete_comment, edit_comment, list_comments, nav_comment, new_comment, reply, resolve_comment};
-use proofing::{all_issues, issue_at, next_issue, suggestions, thesaurus, word_count};
+use proofing::{all_issues, issue_at, next_issue, suggestions, thesaurus, tidy, word_count};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -133,6 +133,10 @@ pub fn specs() -> Vec<CommandSpec> {
             sel_result(s)
         })
         .params(r#"{"text": string}"#),
+        // Vellarium: after dictation ("done"), the small fixes only.
+        CommandSpec::new("review.tidy", "Tidy Selection", "Home › Voice", tidy).params(
+            r#"{} — fixes the grammar and spacing issues in the selection that have exactly one fix (a repeated word, a or an, a missing capital, extra spaces), in one undo step, and leaves spelling issues underlined. Returns {"fixed": n, "toCheck": n (words to check), "selection"}"#,
+        ),
         CommandSpec::new("review.proofing", "Check Spelling as You Type", "File › Options › Proofing", |s, v| {
             s.view.proofing = p::bool(v, "value").unwrap_or(!s.view.proofing);
             s.prefs.check_spelling = s.view.proofing;

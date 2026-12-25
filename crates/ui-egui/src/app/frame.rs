@@ -207,6 +207,11 @@ impl WordApp {
         let window = self.windows.shown();
         let moved = |app: &WordApp| app.windows.shown() != window;
         crate::font_download::tick(self);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            crate::voice::tick(self, ctx);
+            crate::voice::show(self, ctx);
+        }
         crate::dialogs::host::prepare(self);
         let had_dialogs = !self.dialog_host.is_empty();
         self.dialog_host.run(ui);

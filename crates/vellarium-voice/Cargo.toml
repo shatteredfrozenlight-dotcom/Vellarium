@@ -1,0 +1,21 @@
+[package]
+name = "vellarium-voice"
+publish = false
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+description = "Vellarium's voice typing: microphone capture, speech splitting, offline Whisper recognition and spoken commands."
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[features]
+default = ["whisper"]
+# Whisper inference on the CPU through craft-asr (candle). Off, the crate still splits speech and
+# parses commands, for tests and builds without the model code.
+whisper = ["craft-asr/candle"]
+
+[dependencies]
+craft-asr = { git = "https://github.com/storytold/craft-libs", rev = "823197fcff9ec689f6e09abca9d6976f64f06f84", version = "=0.1.0" }
+log = "0.4"

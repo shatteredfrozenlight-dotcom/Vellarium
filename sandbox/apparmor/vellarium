@@ -9,8 +9,8 @@
 #   * reading and writing only the vault, Vellarium's settings and cache, and the folders listed in
 #     ~/.config/vellarium/folders (written to local/vellarium by vellarium-apparmor);
 #   * running only the helpers they need: each other, printing (lp, lpstat, lpoptions), the speech
-#     service, Sheets' file dialog (zenity), gsettings, ldconfig and fc-cache, all under this same
-#     profile.
+#     service, Sheets' file dialog (zenity), voice typing's recorder (arecord, parec or
+#     pw-record), gsettings, ldconfig and fc-cache, all under this same profile.
 #
 # Install with sandbox/apparmor/vellarium-apparmor (it starts in complain mode, which only logs).
 
@@ -54,6 +54,9 @@ profile vellarium /{run/vellarium/vellarium{,-sheets},opt/vellarium/bin/vellariu
   owner @{HOME}/**/release/{wordcraft,gridcraft} mrix,
   owner @{HOME}/**/bin/vellarium{,-sheets} mrix,
   /{usr/,}bin/{lp,lpstat,lpoptions,gsettings,fc-cache,speech-dispatcher,sh,dash,zenity} mrix,
+  # Voice typing's recorder (the microphone itself is the sound server's, over its socket).
+  /{usr/,}bin/{arecord,parec,pw-record} mrix,
+  owner @{HOME}/.local/share/vellarium/models/** r,
   /{usr/,}sbin/ldconfig{,.real} mrix,
   /usr/lib/@{multiarch}/speech-dispatcher-modules/* mrix,
 

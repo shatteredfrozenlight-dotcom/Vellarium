@@ -1,0 +1,6 @@
+# Whisper base (multilingual), as craft-asr pins it: OpenAI's model, Hugging Face's conversion
+# (Apache-2.0). name size sha256 url. The installer downloads these; a test keeps them in step.
+config.json 1983 a153c53883a6799b6f056b4a8d1a515c9926d03994682ba88a7616618d7da0c1 https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/config.json
+generation_config.json 3807 444b3f636d2fff89dd9ecf549e2a085b61f7ff0fa0246d4628bac6a3b8cc9ba4 https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/generation_config.json
+tokenizer.json 2480466 27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566 https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/tokenizer.json
+model.safetensors 290403936 07cadb9f25677c8d50df603e66a98fbd842cce45047139baeb16e6219a1e807b https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/model.safetensors

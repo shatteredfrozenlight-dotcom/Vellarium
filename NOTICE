@@ -241,3 +241,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+Voice typing: the Whisper speech model (not shipped; downloaded by install.sh)
+
+Vellarium's voice typing uses OpenAI's Whisper base model ("Robust Speech Recognition via
+Large-Scale Weak Supervision", Radford et al., 2022), released by OpenAI under the MIT License
+(https://github.com/openai/whisper/blob/main/LICENSE), in the Hugging Face conversion at
+https://huggingface.co/openai/whisper-base, pinned to revision
+e37978b90ca9030d5170a5c07aadb050351a65bb and checked against the SHA-256 fingerprints in
+crates/vellarium-voice/whisper-base.txt. Inference is storytold/craft-libs' craft-asr on
+Hugging Face's candle (MIT OR Apache-2.0).

@@ -645,7 +645,7 @@ pub(super) fn home(row: &mut RibbonRow<'_>, app: &mut WordApp) {
         });
     });
     row.group(ribbon_group("voice", "Voice", "dictate", None), |ui| {
-        Button::command(CommandRef::new("tools.dictate"))
+        Button::command(CommandRef::new("ui.dictate"))
             .icon(IconId::new("dictate"))
             .label(tl!("Dictate").to_string())
             .arrangement(Arrangement::Stacked)

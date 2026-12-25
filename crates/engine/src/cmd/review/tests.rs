@@ -2515,3 +2515,24 @@ fn new_comment_keeps_comments_pane_closed_when_balloons_show() {
     inline.run("review.newComment", &json!({})).unwrap();
     assert!(inline.view.comments_pane, "Inline mode opens the Comments pane so the comment has a box");
 }
+
+/// Vellarium's tidy after dictation fixes what the checker has one sure fix for, leaves a word
+/// the dictionary doesn't know for the writer, touches nothing outside the selection, and is
+/// one undo step.
+#[test]
+fn tidy_fixes_the_sure_things_in_the_selection_only() {
+    let mut s = Session::new(Document::new());
+    s.prefs.mark_grammar = true;
+    s.run("document.setText", &json!({"text": "keep the the  outside\nwe went to to the shop  with Zorbleflax."})).unwrap();
+    s.run("select.range", &json!({"anchor": {"block": 1, "off": 0}, "focus": {"block": 1, "off": 39}})).unwrap();
+    let out = s.run("review.tidy", &json!({})).unwrap();
+    let text = s.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "keep the the  outside", "outside the selection nothing changes");
+    assert!(!lines[1].contains("to to") && !lines[1].contains("  "), "the repeat and the double space are fixed: {}", lines[1]);
+    assert!(lines[1].contains("Zorbleflax"), "an unknown word is left for the writer");
+    assert!(out["fixed"].as_u64().unwrap() >= 2);
+    assert!(out["toCheck"].as_u64().unwrap() >= 1);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert!(s.doc.plain_text(wordcraft_doc::StoryRef::Body).contains("to to the shop  with"), "one undo puts it all back");
+}

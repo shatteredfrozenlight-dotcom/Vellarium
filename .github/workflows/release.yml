@@ -62,6 +62,7 @@ jobs:
           install -m 0755 target/release/wordcraft "$root/bin/vellarium"
           install -m 0755 target/release/vellarium-seccomp "$root/bin/vellarium-seccomp"
           install -m 0755 sheets/target/release/gridcraft "$root/bin/vellarium-sheets"
+          mkdir -p "$root/share" && install -m 0644 crates/vellarium-voice/whisper-base.txt "$root/share/whisper-base.txt"
           cp -r sandbox "$root/"
           cp assets/app-icon/vellarium.svg assets/app-icon/vellarium-256.png "$root/assets/app-icon/"
           cp install.sh README.md SECURITY.md PRIVACY.md NOTICE ATTRIBUTION.md LICENSE-MIT LICENSE-APACHE "$root/"

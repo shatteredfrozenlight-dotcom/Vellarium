@@ -10,6 +10,15 @@ One passphrase opens both. Start Vellarium, unlock it, and File › Home offers 
 one, the other locks too. Documents are saved as `.vellarium` files and workbooks as `.vsheet` files, in the
 same vault and with the same encryption.
 
+**Voice typing.** Press **Dictate** (Home tab) and talk: your words are typed at the cursor. Say **"done"**
+and Vellarium makes the small grammar and spacing fixes it's sure of (a repeated word, a or an, a
+missing capital, extra spaces), underlines words to check, and listens for format commands: "title
+Spring plans", "heading two Costs", "make the first line a heading", "font Garamond", "size 14", "bold
+that", "center that", "bullet list", "new paragraph", "undo that", "save". Say **"dictate"** to type
+again, or **"stop"**. Speech is recognised on your computer by OpenAI's Whisper base model, which the
+installer downloads once (about 290 MB, checked against pinned SHA-256 fingerprints); nothing is sent
+anywhere, and in the sandbox the microphone is only reachable when you turned voice typing on.
+
 Vellarium is a hardened fork of [WordCraft](https://github.com/storytold/wordcraft), the open-source word
 processor written in Rust by the ArtCraft team. It keeps WordCraft's editor (Word, OpenDocument, PDF and more,
 with real page layout), removes every path to the network, and adds an encrypted document vault and a dark

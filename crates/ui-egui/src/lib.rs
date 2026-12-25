@@ -70,6 +70,8 @@ pub mod table_resize;
 pub mod theme;
 mod undo_marks;
 pub mod updates_ui;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod voice;
 pub mod widgets;
 pub mod window_geometry;
 mod window_ui;
@@ -489,6 +491,9 @@ pub struct WordApp {
     pub(crate) font_notices: bool,
     /// Language pack installs, the missing-pack bar ([`language_packs`]).
     pub(crate) packs_rt: language_packs::Runtime,
+    /// Vellarium's voice typing: the microphone session and its mode (Home › Voice › Dictate).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub voice: voice::VoiceUi,
     /// The control channel's requests and replies, once a host started it.
     pub(crate) control: Option<craft::automation::control::ControlChannel>,
     /// Last document selection this window published to the primary selection (#6473), so it is

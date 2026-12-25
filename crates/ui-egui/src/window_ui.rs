@@ -175,6 +175,9 @@ impl WordApp {
             font_notice_seen: _,
             font_notices: _,
             packs_rt: _,
+            // Voice typing types into whichever window is in front: one microphone for the app.
+            #[cfg(not(target_arch = "wasm32"))]
+                voice: _,
             // The control channel's screenshots and input go to the active window, whichever it is.
             control: _,
             pass_roots: _,
